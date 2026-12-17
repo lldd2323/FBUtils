@@ -309,3 +309,4 @@ Lista aprobada para el MVP; se volverá a revisar en una iteración futura (ver 
 Revisiones y decisiones que no forman parte del MVP:
 
 1. Volver a revisar la lista de categorías soportadas (sección 6): añadir, quitar o ajustar categorías.
+2. Idea: que el script de importación (DAT-01) pueda exportar un CSV con todos los jugadores y sus IDs de MLB, como punto de partida para armar el CSV del ranking base (DAT-02).

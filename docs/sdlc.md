@@ -281,9 +281,7 @@ Una iteración está terminada cuando, además:
 
 ## 10. Decisiones pendientes
 
-- Propósito, alcance general y features del proyecto.
 - Stack tecnológico: lenguaje y framework del frontend y del backend, base de datos y librería de componentes de UI.
 - Proveedor de hosting.
 - Estrategia de autenticación (solución estándar del stack o proveedor externo).
-- Si habrá modo oscuro.
 - Si se agregará una rama `develop` o un entorno de `staging` más adelante.
