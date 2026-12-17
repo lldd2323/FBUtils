@@ -1,0 +1,12 @@
+# Local-only Claude Code instructions
+CLAUDE.md
+.claude/settings.local.json
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
