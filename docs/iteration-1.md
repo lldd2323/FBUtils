@@ -51,7 +51,7 @@ Construir y publicar el MVP: todos los features de prioridad Alta del backlog y 
 ## Orden de trabajo
 
 1. **Diseño:** stack, arquitectura, modelo de datos, autenticación, hosting y estilo visual (`docs/architecture.md`, `docs/design-system.md`).
-2. **Esqueleto desplegado** con CI/CD y dominio.
+2. **Esqueleto desplegado** con CI/CD y dominio. Tras la primera ejecución del CI en un pull request, marcar ese check como obligatorio en la protección de `main` en GitHub, y añadir al `.gitignore` las reglas propias del stack.
 3. **Features**, uno por rama, en un orden que respete las dependencias. Orden propuesto (se confirma en diseño):
    1. GEN-02 (base de traducciones, para que ningún texto se escriba fijo desde el inicio) y GEN-01.
    2. DAT-01, DAT-03, DAT-02 (datos necesarios para todo lo demás).
