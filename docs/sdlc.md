@@ -283,11 +283,10 @@ Una iteración está terminada cuando, además:
 
 Decididas el 2026-12-21 (detalle en `docs/architecture.md`):
 
-- Stack tecnológico: TypeScript, con React (Vite), Fastify, Socket.IO y PostgreSQL. La librería de componentes de UI sigue pendiente.
+- Stack tecnológico: TypeScript, con React (Vite), Fastify, Socket.IO y PostgreSQL. Componentes de UI: shadcn/ui con Tailwind CSS.
 - Hosting: Fly.io (servidor) y Supabase (base de datos).
 - Autenticación: Supabase Auth con Google, Discord y Microsoft.
 
 Pendientes:
 
-- Librería de componentes de UI.
 - Si se agregará una rama `develop` o un entorno de `staging` más adelante.
