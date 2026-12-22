@@ -78,6 +78,13 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 ### GEN-07 Tema oscuro — Media
 - El usuario puede alternar entre tema claro y oscuro y la preferencia queda guardada.
 
+### GEN-08 Inicio de sesión con enlace mágico por email — Media
+- El usuario puede escribir su email, recibir un enlace de un solo uso y, al abrirlo, queda con la sesión iniciada sin contraseña (cubre a quien no tenga cuenta de Google, Discord ni Microsoft, por ejemplo usuarios de Yahoo).
+- El enlace caduca tras un tiempo limitado y solo funciona una vez.
+- El formulario tiene límite de intentos para impedir que se use para enviar correos a direcciones ajenas.
+- Los correos se envían en español o inglés según el idioma del usuario.
+- Requiere un servicio de correo con dominio propio configurado (SPF y DKIM).
+
 ---
 
 ## 3. Creador de rankings (RNK)
@@ -290,7 +297,7 @@ Lista aprobada para el MVP; se volverá a revisar en una iteración futura (ver 
 | Prioridad | Features |
 |---|---|
 | Alta | DAT-01, DAT-02, DAT-03, DAT-04, GEN-01, GEN-02, GEN-03, GEN-04, GEN-05, RNK-01, RNK-02, RNK-03, RNK-04, RNK-05, RNK-06, RNK-07, RNK-08, MCK-01, MCK-02, MCK-03, MCK-04, MCK-05, MCK-06, MCK-07, MCK-08 |
-| Media | DAT-05, DAT-06, GEN-06, GEN-07, RNK-09, RNK-10, RNK-11, RNK-12, RNK-13, MCK-09, MCK-10, MCK-11, MCK-12, MCK-13 |
+| Media | DAT-05, DAT-06, GEN-06, GEN-07, GEN-08, RNK-09, RNK-10, RNK-11, RNK-12, RNK-13, MCK-09, MCK-10, MCK-11, MCK-12, MCK-13 |
 | Baja | DAT-07, RNK-14, MCK-14, MCK-15, MCK-16, MCK-17 |
 
 **MVP:** todos los features de prioridad Alta (25) y todos los RNF.

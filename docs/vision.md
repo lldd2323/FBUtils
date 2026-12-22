@@ -65,7 +65,10 @@ La lista vigente se mantiene en `docs/requirements.md` (sección "Fuera del alca
 - Se despliega con dominio propio.
 - **Fecha de lanzamiento:** sin fecha fija (proyecto personal). Se publica cuando el MVP definido en `docs/requirements.md` esté completo.
 
+## Stack elegido
+
+TypeScript, con React (Vite) en el frontend, Fastify y Socket.IO en el backend, y PostgreSQL. Hosting en Fly.io (servidor) y Supabase (base de datos y autenticación). Detalle y motivos en `docs/architecture.md`.
+
 ## Por definir
 
 - Fuente de proyecciones (y si se incluirán).
-- Stack tecnológico (se elige en la fase de diseño de la primera iteración).
