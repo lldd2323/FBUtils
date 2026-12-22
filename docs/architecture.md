@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, hosting y autenticación (2026-12-21). Pendientes: ver sección 5.
+> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21). Pendientes: ver sección 5.
 
 ## 1. Stack tecnológico
 
@@ -20,14 +20,64 @@
 - Python (FastAPI): dos lenguajes y sin equivalente maduro a Socket.IO.
 - Elixir (Phoenix LiveView): ecosistema más pequeño.
 
+### Librerías
+
+| Uso | Librería | Motivo | Alternativa descartada |
+|---|---|---|---|
+| Acceso a la BD y migraciones | Drizzle ORM (con drizzle-kit) | Ligero y cercano a SQL; control fino para guardar los rankings de forma compacta | Prisma (más pesado y con menos control del SQL) |
+| Validación | Zod | Un mismo esquema valida la API, los mensajes de Socket.IO y los formularios; se comparte entre front y back (RNF-02) | TypeBox (menos cómodo en formularios) |
+| Componentes de UI | shadcn/ui (sobre Radix) + Tailwind CSS | Componentes accesibles que viven en el repo y se adaptan al sistema de diseño | Mantine y MUI (estilo propio difícil de personalizar; MUI además pesado) |
+| Arrastrar y soltar | dnd-kit | Soporte de teclado y lector de pantalla (RNK-02, RNF-04) | — |
+| Listas largas | TanStack Virtual | Desplazamiento fluido en listas de más de 1.000 jugadores | — |
+| Iconos | Lucide | Única librería de iconos; es la que usa shadcn/ui | — |
+| Traducciones | react-i18next | Detecta el idioma del navegador, recuerda la elección y cambia sin recargar (GEN-02) | react-intl (más verboso) |
+
+**Textos del backend:** el servidor no traduce nada. Devuelve códigos de error (por ejemplo, `RANKING_LIMIT_REACHED`) y el frontend los muestra en el idioma del usuario (RNF-06).
+
+### Pruebas
+
+| Tipo | Herramienta |
+|---|---|
+| Unitarias (front y back) | Vitest |
+| Componentes React | React Testing Library |
+| Integración de la API | `inject` de Fastify contra un PostgreSQL real en Docker dentro del CI |
+| Integración de Socket.IO | Varios clientes `socket.io-client` simulando participantes |
+| API simulada en el frontend | MSW |
+| E2E | Playwright |
+
 ## 2. Hosting
 
 | Pieza | Proveedor | Plan | Costo estimado |
 |---|---|---|---|
 | Servidor (API, Socket.IO) | Fly.io | 1 máquina `shared-cpu-1x`, 512 MB, siempre encendida | ~3.7 USD/mes |
 | Base de datos y autenticación | Supabase | Gratuito (500 MB de BD, hasta 50.000 usuarios activos al mes) | 0 USD |
-| Respaldos | GitHub Actions | `pg_dump` diario programado | 0 USD |
-| Dominio | Por definir | Registro anual | ~10–15 USD/año |
+| Respaldos | GitHub Actions + Cloudflare R2 | `pg_dump` diario cifrado, guardado en un bucket privado (gratis hasta 10 GB) | 0 USD |
+| Dominio y DNS | Cloudflare Registrar | Registro anual a precio de costo; DNS gratuito | ~10–11 USD/año (`.com`) |
+
+### Cómo se sirve el frontend
+
+Fastify sirve el frontend compilado (los archivos estáticos que genera Vite) desde la misma máquina de Fly.io. La API (`/api/...`) y Socket.IO quedan en el mismo dominio. Así hay un solo despliegue, no hace falta CORS para el frontend propio y el login y los WebSockets funcionan sin configuración entre dominios. Si en el futuro hace falta una carga más rápida en regiones lejanas, se puede poner un CDN delante sin cambiar la arquitectura.
+
+Se descartó servir el frontend desde un CDN aparte (Cloudflare Pages, Netlify) porque implica dos despliegues y CORS entre dominios.
+
+### Región
+
+Servidor y base de datos en la **costa este de EE. UU.**: región `iad` en Fly.io y `us-east-1` en Supabase. Ambos deben estar en la misma región porque cada consulta viaja entre ellos. Es el punto más equilibrado para el público esperado (EE. UU., Latinoamérica y España).
+
+### Respaldos
+
+- Un workflow programado de GitHub Actions ejecuta `pg_dump` una vez al día, cifra el resultado y lo sube a un bucket **privado** de Cloudflare R2.
+- Los respaldos están fuera de Supabase: un problema en Supabase no afecta a los respaldos.
+- La clave de cifrado se guarda como secreto de GitHub y además en un lugar seguro del desarrollador (por ejemplo, un gestor de contraseñas). Sin ella no se puede restaurar.
+- Se descartó guardarlos como artefactos de GitHub Actions (retención máxima de 90 días y descargables por cualquier usuario de GitHub si el repo es público) y en el Storage de Supabase (mismo proveedor que la BD).
+- RNF-07 exige probar la restauración al menos una vez.
+
+### Dominio
+
+- Se compra en Cloudflare Registrar, que también gestiona el DNS. Es la misma cuenta que se usa para R2.
+- HTTPS: certificado gratuito emitido por Fly.io para el dominio propio.
+- El nombre del dominio está pendiente de elegir.
+- La compra y las cuentas las gestiona el desarrollador; no se comparten con Claude.
 
 **Capacidad:** el pico esperado (50 usuarios concurrentes) cabe holgadamente en una sola máquina de 512 MB, así que no se limita la cantidad de usuarios. Si el uso crece, lo primero que se escala es la base de datos (plan de pago de Supabase).
 
@@ -56,15 +106,15 @@ flowchart LR
   F -- verifica token --> A
   F -- SQL --> D[(Supabase<br/>PostgreSQL)]
   G[GitHub Actions] -- pg_dump diario --> D
+  G -- respaldo cifrado --> R[(Cloudflare R2<br/>bucket privado)]
   G -- CI/CD --> F
+  C[Cloudflare DNS<br/>dominio propio] -.-> F
 ```
+
+Fly.io (región `iad`) y Supabase (región `us-east-1`) están en la costa este de EE. UU. Fastify sirve también los archivos estáticos del frontend.
 
 ## 5. Pendiente de definir
 
-- Cómo se sirve el frontend (desde el mismo servidor en Fly.io o desde un CDN aparte).
-- Región del servidor y de la base de datos.
-- Dónde se guardan los respaldos. Contienen datos personales (emails): no pueden quedar como artefactos accesibles públicamente; deben ir a un almacenamiento privado o cifrados.
-- Dominio y proveedor de DNS.
-- ORM o acceso a la BD, librería de validación, librería de componentes de UI, librería de i18n y framework de pruebas.
+- Nombre del dominio.
 - Estructura del frontend: componentes, manejo de estado, rutas y comunicación con la API.
 - Estructura del backend: capas, modelo de datos, contrato de la API y del protocolo de Socket.IO, y manejo de errores.
