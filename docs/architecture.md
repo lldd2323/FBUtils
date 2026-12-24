@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21). Pendientes: ver sección 5.
+> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23). En curso: decisiones pendientes del modelo de datos (sección 5.6). Pendientes: ver sección 6.
 
 ## 1. Stack tecnológico
 
@@ -113,8 +113,197 @@ flowchart LR
 
 Fly.io (región `iad`) y Supabase (región `us-east-1`) están en la costa este de EE. UU. Fastify sirve también los archivos estáticos del frontend.
 
-## 5. Pendiente de definir
+## 5. Modelo de datos
+
+> **Estado:** diagrama de entidades y relaciones aprobado (2026-12-23). Es un modelo **lógico**: la forma física de algunas entidades (marcadas con ⚙) se decide en la sección 5.6.
+
+### 5.1 Diagrama de entidades y relaciones
+
+```mermaid
+erDiagram
+  AUTH_USER ||--|| PROFILE : "tiene"
+  PROFILE ||--o{ RANKING : "crea (máx. 3)"
+  RANKING ||--|{ RANKING_ENTRY : "ordena"
+  RANKING ||--o{ TIER_BREAK : "separa"
+  PLAYER ||--o{ RANKING_ENTRY : "aparece en"
+  PLAYER ||--o| BASE_RANKING_ENTRY : "aparece en"
+  MLB_TEAM |o--o{ PLAYER : "tiene en su roster"
+  PLAYER ||--o{ PLAYER_SEASON_STATS : "acumula"
+  PLAYER ||--o{ PLAYER_POSITION_GAMES : "juega"
+  PLAYER ||--o{ PLAYER_ELIGIBILITY : "es elegible"
+  PROFILE |o--o{ DRAFT : "es anfitrión de"
+  DRAFT ||--|{ DRAFT_TEAM : "tiene"
+  PROFILE |o--o{ DRAFT_TEAM : "ocupa"
+  RANKING |o--o{ DRAFT_TEAM : "guía la lista y el autopick de"
+  DRAFT ||--o{ DRAFT_PICK : "registra"
+  DRAFT_TEAM ||--o{ DRAFT_PICK : "hace"
+  PLAYER ||--o{ DRAFT_PICK : "es elegido en"
+
+  AUTH_USER {
+    uuid id PK "gestionada por Supabase Auth"
+    text email "solo en Supabase, no se copia"
+  }
+  PROFILE {
+    uuid id PK, FK "= AUTH_USER.id"
+    text display_name
+    text preferred_language "es | en"
+    boolean show_round_markers "RNK-08"
+    timestamptz created_at
+  }
+  MLB_TEAM {
+    int id PK "ID de MLB"
+    text abbreviation
+    text name
+  }
+  PLAYER {
+    int id PK "ID de MLB"
+    text full_name
+    int mlb_team_id FK "null si es agente libre"
+    text primary_position "según MLB; las elegibles van en PLAYER_ELIGIBILITY"
+    timestamptz updated_at
+  }
+  PLAYER_SEASON_STATS {
+    int player_id PK, FK
+    int season PK
+    text stat_group PK "hitting | pitching"
+    jsonb stats
+  }
+  PLAYER_POSITION_GAMES {
+    int player_id PK, FK
+    int season PK
+    text position PK
+    int games
+  }
+  PLAYER_ELIGIBILITY {
+    int player_id PK, FK
+    text platform PK "ESPN | Yahoo | CBS | Fantrax"
+    text position PK "⚙"
+  }
+  BASE_RANKING_ENTRY {
+    int rank PK
+    int player_id FK, UK
+  }
+  RANKING {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text platform "reglas de elegibilidad"
+    int team_count "8 a 16"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  RANKING_ENTRY {
+    uuid ranking_id PK, FK "⚙"
+    int player_id PK, FK
+    int rank
+  }
+  TIER_BREAK {
+    uuid ranking_id PK, FK "⚙"
+    int before_rank PK
+  }
+  DRAFT {
+    uuid id PK
+    uuid host_user_id FK "null si el anfitrión borró su cuenta"
+    text invite_token UK "enlace de invitación"
+    text status "lobby | in_progress | completed | abandoned"
+    jsonb config "equipos, roster, puntuación, categorías, tiempo por pick"
+    int rounds "calculado del roster"
+    timestamptz created_at
+    timestamptz started_at
+    timestamptz completed_at
+  }
+  DRAFT_TEAM {
+    uuid id PK
+    uuid draft_id FK
+    int draft_slot "1..N, posición en el orden"
+    text kind "open | human | cpu"
+    uuid user_id FK "null si es CPU o está libre"
+    uuid ranking_id FK "null = ranking base"
+  }
+  DRAFT_PICK {
+    uuid draft_id PK, FK
+    int pick_number PK "1..equipos x rondas"
+    uuid draft_team_id FK
+    int player_id FK
+    timestamptz picked_at
+  }
+```
+
+### 5.2 Entidades
+
+| Entidad | Para qué sirve | Requerimientos |
+|---|---|---|
+| `AUTH_USER` | Usuario de Supabase Auth (tabla `auth.users`). Guarda email e identificador del proveedor; la app no la modifica. | GEN-01, RNF-03 |
+| `PROFILE` | Datos propios de la app por usuario: nombre visible y preferencias (idioma, indicadores de ronda). Se crea en el primer inicio de sesión. Las preferencias se guardan aquí para que se apliquen en todos los dispositivos de la cuenta; sin sesión iniciada, se guardan solo en el navegador. | GEN-01, GEN-02, RNK-08 |
+| `MLB_TEAM` | Equipos de MLB, para mostrar y filtrar por equipo. | DAT-01, RNK-03, MCK-04 |
+| `PLAYER` | Jugadores importados. La clave es el ID de MLB, así la importación es idempotente con un *upsert*. `primary_position` es la posición principal que asigna MLB (se usa para mostrar y para novatos sin juegos). Los jugadores nunca se borran, porque los referencian rankings y drafts. Qué jugadores se pueden draftear lo decide el ranking base (sección 5.5), así que no hace falta un indicador de "activo". | DAT-01 |
+| `PLAYER_SEASON_STATS` | Estadísticas de la temporada anterior, en `jsonb` porque solo se muestran (no se consultan por columna). Se guardan en la BD en vez de consultar la API de MLB en cada visita: la ficha no depende de que la API esté disponible ni de su velocidad, y no se le hacen miles de peticiones. | DAT-01, DAT-04 |
+| `PLAYER_POSITION_GAMES` | Juegos por posición y temporada, copiados de la API de MLB. Permiten recalcular la elegibilidad cuando cambian las reglas aunque la API no esté disponible, y consultar los datos de origen desde la BD. | DAT-01, DAT-03 |
+| `PLAYER_ELIGIBILITY` | Posiciones elegibles de cada jugador en cada plataforma, calculadas a partir de `PLAYER_POSITION_GAMES` con las reglas del archivo JSON. | DAT-03, RNK-01, RNK-06 |
+| `BASE_RANKING_ENTRY` | El ranking base: una fila por jugador con su orden. Es una sola lista (~1.000 filas), así que no necesita formato compacto. | DAT-02 |
+| `RANKING` | Ranking de un usuario: nombre, plataforma y número de equipos. | RNK-01, RNK-04 |
+| `RANKING_ENTRY` ⚙ | El orden de los jugadores dentro de un ranking (copia del base al crearlo). | RNK-01, RNK-02 |
+| `TIER_BREAK` ⚙ | Separadores de tier dentro de un ranking. | RNK-05 |
+| `DRAFT` | Un mock draft (solo contra CPUs o sala multijugador) y su configuración. | MCK-01, MCK-02, MCK-07 |
+| `DRAFT_TEAM` | Cada equipo del draft: su lugar en el orden, quién lo controla (usuario, CPU o libre) y qué ranking eligió su usuario. Ese ranking ordena su lista de disponibles y lo usa el servidor para el autopick, también cuando el usuario está desconectado. | MCK-04, MCK-05, MCK-07, MCK-08 |
+| `DRAFT_PICK` | Cada pick hecho. La ronda se deriva de `pick_number` y del número de equipos. | MCK-02, MCK-06, MCK-08 |
+
+### 5.3 Usuarios: Supabase Auth y `PROFILE`
+
+La base de datos de Supabase es un PostgreSQL con varios esquemas. El esquema `auth` pertenece al servicio de autenticación de Supabase; el esquema `public` es el de la app (todas las tablas de este modelo, salvo `AUTH_USER`).
+
+**Inicio de sesión:**
+1. El usuario pulsa "Entrar con Google" (o Discord, o Microsoft). El frontend, con la librería `supabase-js`, lo envía al proveedor.
+2. El proveedor confirma su identidad y lo devuelve a Supabase.
+3. Supabase busca o crea el usuario en `auth.users` (id, email, fecha del último acceso, nombre y avatar que da el proveedor) y la cuenta del proveedor en `auth.identities`.
+4. Supabase entrega al navegador un token firmado (JWT) que incluye el `id` del usuario, y un token para renovarlo.
+5. El navegador envía ese token en cada petición a la API y al conectarse a Socket.IO. Fastify verifica la firma y toma el `id` del usuario sin consultar `auth.users`.
+
+**Por qué una tabla `PROFILE` aparte:** `auth.users` es de Supabase: la crea, la modifica en sus actualizaciones y recomienda no añadirle columnas. Los datos propios de la app (nombre visible y preferencias) van en `PROFILE`, dentro de `public`, donde las migraciones de Drizzle tienen control total.
+
+**Cómo se relacionan:** uno a uno, con el mismo identificador. `PROFILE.id` es a la vez clave primaria y clave foránea hacia `auth.users.id`, con borrado en cascada. El servidor crea el `PROFILE` en la primera petición autenticada de cada usuario, copiando el nombre visible del token.
+
+**Datos personales (RNF-03):** el email y el identificador del proveedor solo están en `auth.users`; la app no los copia. En `PROFILE` solo está el nombre visible.
+
+**Borrar la cuenta:** el servidor pide a Supabase que borre el usuario de `auth.users` (con la clave de servicio, guardada como variable de entorno). La cascada borra el `PROFILE` y lo que cuelga de él (sección 5.5).
+
+### 5.4 Lo que no son tablas
+
+Estos catálogos son fijos y cambian solo con una versión nueva de la app, así que se definen como constantes TypeScript compartidas entre front y back (con sus esquemas Zod), no en la BD:
+
+- Categorías soportadas (`docs/requirements.md`, sección 6).
+- Posiciones (C, 1B, 2B, 3B, SS, OF, UTIL, SP, RP, P, etc.) y plataformas (ESPN, Yahoo, CBS, Fantrax).
+- Configuraciones predefinidas de liga (MCK-01).
+- Reglas de elegibilidad por plataforma (DAT-03): un solo archivo JSON con las reglas de las cuatro plataformas, que lee el script de importación y valida con Zod. Se cambian con un pull request sobre ese archivo, sin tocar el código de la aplicación.
+
+**Nombres:** en la BD, tablas y columnas en `snake_case` (convención de PostgreSQL); en TypeScript, Drizzle las expone en `camelCase` (por ejemplo, `preferred_language` → `preferredLanguage`).
+
+`DRAFT.config` es `jsonb` por la misma razón: se lee y se escribe completo, nunca se filtra por sus campos, y se valida con Zod al crear el draft.
+
+### 5.5 Reglas de integridad y borrado
+
+- **Unicidad:** un jugador aparece una sola vez por ranking, una sola vez en el ranking base y una sola vez por draft (`DRAFT_PICK`: único por `draft_id` + `player_id`). Un usuario ocupa como máximo un equipo por draft (único por `draft_id` + `user_id`).
+- **Máximo 3 rankings por usuario (RNK-04):** lo valida el servidor dentro de una transacción al crear; la BD no tiene una restricción nativa para eso.
+- **Borrar un ranking:** sus entradas y tiers se borran en cascada. Los equipos de draft que lo usaban pasan a usar el ranking base (`ranking_id` a `null`).
+- **Eliminar la cuenta (GEN-04), decidido el 2026-12-23:**
+  - Se borra el usuario de Supabase Auth; en cascada se borran su `PROFILE` y sus rankings.
+  - En los drafts donde participó, su equipo queda sin dueño (`user_id` a `null`), y si era anfitrión, `host_user_id` queda en `null`. Así no se borra el draft que también es de los demás participantes.
+  - Los drafts sin ningún participante humano restante se borran.
+  - Descartado: borrar en cascada los drafts que creó, porque los demás participantes perderían drafts que también son suyos.
+- **Actualizar el ranking base (DAT-02):** reemplaza `BASE_RANKING_ENTRY` en una transacción; no toca `RANKING_ENTRY`.
+- **Jugadores que se pueden draftear:** solo los del ranking base vigente. Un jugador que se retira o deja MLB se quita del CSV del ranking base (DAT-02) y deja de aparecer en drafts nuevos, aunque siga en rankings de usuario creados antes.
+- **Jugadores que no están en el ranking elegido** (por ejemplo, añadidos al ranking base después de crearlo): en el draft room y en el autopick aparecen al final de la lista, en el orden del ranking base (aclaración de MCK-04 y MCK-05).
+
+### 5.6 Decisiones pendientes del modelo
+
+Las entidades marcadas con ⚙ y el estado del draft en curso se deciden en los siguientes pasos:
+
+1. **Orden del ranking y tiers de forma compacta** (límite de 500 MB): por ejemplo, guardar el orden como un arreglo de IDs en `RANKING` en vez de una fila por jugador.
+2. **Elegibilidad por plataforma:** cómo se guardan las posiciones (filas, arreglo o máscara de bits) y qué posiciones distingue cada plataforma.
+3. **Estado del draft en curso:** qué vive en memoria del servidor (temporizador, conexiones) y qué se escribe en la BD en cada pick, para soportar reconexión (MCK-08) y reinicios del servidor.
+
+## 6. Pendiente de definir
 
 - Nombre del dominio.
 - Estructura del frontend: componentes, manejo de estado, rutas y comunicación con la API.
-- Estructura del backend: capas, modelo de datos, contrato de la API y del protocolo de Socket.IO, y manejo de errores.
+- Estructura del backend: capas, decisiones pendientes del modelo de datos (sección 5.6), contrato de la API y del protocolo de Socket.IO, y manejo de errores.

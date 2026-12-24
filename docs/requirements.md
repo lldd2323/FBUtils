@@ -166,6 +166,7 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 ### MCK-04 Draft room — Alta ✅
 - El usuario ve: lista de jugadores disponibles ordenada por su ranking elegido (o el base), tablero de picks por ronda y equipo, su roster por posición y el pick actual.
 - La lista de disponibles se puede filtrar por posición y por uno o varios equipos, y buscar por nombre.
+- Aclaración (2026-12-23): los jugadores que no están en el ranking elegido (por ejemplo, añadidos al ranking base después de crearlo) aparecen al final de la lista, en el orden del ranking base. El autopick (MCK-05) sigue el mismo orden. Solo se pueden draftear los jugadores del ranking base vigente.
 
 ### MCK-05 Temporizador y autopick — Alta ✅
 - El tiempo por pick es configurable (incluida la opción sin límite en drafts solo contra CPUs).
