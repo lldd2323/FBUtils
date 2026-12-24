@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); modelo de datos completo: orden del ranking y tiers, elegibilidad por plataforma y estado del draft en curso (2026-12-24). Pendientes: ver sección 6.
+> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); modelo de datos completo: orden del ranking y tiers, elegibilidad por plataforma y estado del draft en curso (2026-12-24); contrato de la API (2026-12-24, sección 6 y `docs/api.md`). Pendientes: ver sección 7.
 
 ## 1. Stack tecnológico
 
@@ -190,6 +190,7 @@ erDiagram
     int team_count "8 a 16"
     int[] player_order "IDs de MLB en orden (sección 5.6)"
     int[] tier_breaks "posiciones donde empieza cada tier"
+    int version "control de versión al guardar el orden (api.md)"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -305,7 +306,8 @@ Estos catálogos son fijos y cambian solo con una versión nueva de la app, así
 
 **Cómo se usa:**
 - **Guardado automático (RNK-04):** el frontend envía el orden completo poco después de cada cambio, no un pedido por cada movimiento.
-- **Validación en el servidor (RNF-02):** IDs sin repetir y existentes en `PLAYER`; separadores sin repetir, en orden y dentro de la lista. PostgreSQL no admite claves foráneas sobre los elementos de un arreglo, así que lo valida el servidor. Como los jugadores nunca se borran, basta con validar al guardar.
+- **Edición desde dos dispositivos:** cada guardado envía la `version` que tenía el cliente. Si otro guardado ocurrió antes, el servidor lo rechaza con `RANKING_CONFLICT` y el frontend recarga el ranking y avisa, en vez de pisar los cambios sin aviso (detalle en `docs/api.md`).
+- **Validación en el servidor (RNF-02):** el orden enviado tiene exactamente los mismos jugadores que el guardado, sin repetir (solo cambia el orden); separadores sin repetir, en orden y dentro de la lista. PostgreSQL no admite claves foráneas sobre los elementos de un arreglo, así que lo valida el servidor. Los IDs se validan contra `PLAYER` solo al crear el ranking (copia del base); como los jugadores nunca se borran, siguen siendo válidos.
 - **Tiers en pantalla (RNK-05):** los separadores son elementos de la lista que se arrastran como un jugador más. Al guardar, el frontend convierte la lista en los dos arreglos, y al cargar, al revés.
 - **Ranking base:** sigue con una fila por jugador (`BASE_RANKING_ENTRY`): es una sola lista y así es más fácil validarla al cargar el CSV.
 - **Limitación aceptada:** no se puede consultar con SQL en qué posición tiene un jugador cada usuario. Ningún requerimiento del MVP lo necesita.
@@ -358,8 +360,20 @@ Estos catálogos son fijos y cambian solo con una versión nueva de la app, así
 
 **Limitación aceptada:** cada draft vive en un solo proceso. Si algún día hace falta más de una máquina, habrá que añadir un adaptador de Socket.IO (por ejemplo, con Redis) y repartir los drafts entre máquinas. Con el pico esperado de 50 usuarios no hace falta.
 
-## 6. Pendiente de definir
+## 6. Contrato de la API y de Socket.IO
+
+Está en `docs/api.md` (aprobado el 2026-12-24): convenciones, códigos de error, límites de peticiones, endpoints REST y eventos de Socket.IO. Decisiones principales:
+
+- **REST** para pedir y guardar datos; **Socket.IO** para todo lo que ocurre dentro de una sala de draft.
+- Errores como códigos (`{ error: { code } }`) que el frontend traduce (RNF-06).
+- Los recursos de otro usuario responden `404`, para no revelar que existen.
+- Guardado del ranking con control de versión (`RANKING_CONFLICT`).
+- Exportar a CSV (RNK-07) se hace en el navegador, sin endpoint.
+- El draft solo contra CPUs usa el mismo flujo que una sala (lobby y `draft:start`).
+- Tras una reconexión, el cliente pide el estado completo del draft en vez de recibir los eventos perdidos.
+
+## 7. Pendiente de definir
 
 - Nombre del dominio.
 - Estructura del frontend: componentes, manejo de estado, rutas y comunicación con la API.
-- Estructura del backend: capas, contrato de la API y del protocolo de Socket.IO, y manejo de errores.
+- Estructura del backend: capas y manejo de errores internos.

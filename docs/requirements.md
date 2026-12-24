@@ -215,7 +215,7 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 ### MCK-13 Salas públicas — Media
 - El usuario puede publicar su sala en un listado público; otros usuarios ven las salas abiertas con su configuración y pueden unirse.
 
-### MCK-14 Exportar resultado — Baja
+### MCK-14 Exportar resultado — Media
 - El usuario puede descargar el resultado del draft como CSV.
 
 ### MCK-15 Chat de sala — Baja
@@ -313,8 +313,8 @@ Lista aprobada para el MVP; se volverá a revisar en una iteración futura (ver 
 | Prioridad | Features |
 |---|---|
 | Alta | DAT-01, DAT-02, DAT-03, DAT-04, GEN-01, GEN-02, GEN-03, GEN-04, GEN-05, RNK-01, RNK-02, RNK-03, RNK-04, RNK-05, RNK-06, RNK-07, RNK-08, MCK-01, MCK-02, MCK-03, MCK-04, MCK-05, MCK-06, MCK-07, MCK-08 |
-| Media | DAT-05, DAT-06, DAT-08, GEN-06, GEN-07, GEN-08, RNK-09, RNK-10, RNK-11, RNK-12, RNK-13, RNK-15, MCK-09, MCK-10, MCK-11, MCK-12, MCK-13 |
-| Baja | DAT-07, RNK-14, MCK-14, MCK-15, MCK-16, MCK-17 |
+| Media | DAT-05, DAT-06, DAT-08, GEN-06, GEN-07, GEN-08, RNK-09, RNK-10, RNK-11, RNK-12, RNK-13, RNK-15, MCK-09, MCK-10, MCK-11, MCK-12, MCK-13, MCK-14 |
+| Baja | DAT-07, RNK-14, MCK-15, MCK-16, MCK-17 |
 
 **MVP:** todos los features de prioridad Alta (25) y todos los RNF.
 

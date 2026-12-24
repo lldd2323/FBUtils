@@ -98,6 +98,7 @@ La memoria del proyecto vive en el repositorio, no en la conversación:
     requirements.md        (backlog completo)
     iteration-N.md         (alcance y criterios de cada iteración)
     architecture.md        (decisiones arquitectónicas y diagramas Mermaid)
+    api.md                 (contrato de la API REST y de Socket.IO)
     design-system.md       (estilo visual)
     wireframes/            (bocetos o capturas)
 ```
@@ -147,7 +148,7 @@ La memoria del proyecto vive en el repositorio, no en la conversación:
 
 En iteraciones posteriores el diseño es incremental: solo se añaden las decisiones nuevas y se actualizan los documentos.
 
-**Salida:** `docs/architecture.md` y `docs/design-system.md`, con los valores del estilo definidos como variables en el código.
+**Salida:** `docs/architecture.md`, `docs/api.md` (contrato de la API) y `docs/design-system.md`, con los valores del estilo definidos como variables en el código.
 
 ### Fase 3: Codificación (Sonnet, Haiku y Opus)
 
