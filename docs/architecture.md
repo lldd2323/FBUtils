@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23). En curso: decisiones pendientes del modelo de datos (sección 5.6). Pendientes: ver sección 6.
+> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); orden del ranking y tiers (2026-12-24). En curso: decisiones pendientes del modelo de datos (sección 5.7). Pendientes: ver sección 6.
 
 ## 1. Stack tecnológico
 
@@ -84,7 +84,7 @@ Servidor y base de datos en la **costa este de EE. UU.**: región `iad` en Fly.i
 **Riesgos y cómo se cubren:**
 - Supabase gratuito pausa el proyecto tras una semana sin actividad. Con usuarios reales no debería ocurrir; el monitoreo del endpoint `/health` (que consulta la BD) lo detecta.
 - El plan gratuito de Supabase no ofrece respaldos diarios descargables, así que RNF-07 se cubre con el `pg_dump` propio.
-- Límite de 500 MB: los rankings de usuario deben guardarse de forma compacta (se define en el modelo de datos).
+- Límite de 500 MB: los rankings de usuario se guardan de forma compacta, como arreglos (sección 5.6).
 
 Precios consultados en diciembre de 2026 en fuentes que no siempre coinciden. Confirmarlos en las páginas oficiales al contratar.
 
@@ -115,7 +115,7 @@ Fly.io (región `iad`) y Supabase (región `us-east-1`) están en la costa este 
 
 ## 5. Modelo de datos
 
-> **Estado:** diagrama de entidades y relaciones aprobado (2026-12-23). Es un modelo **lógico**: la forma física de algunas entidades (marcadas con ⚙) se decide en la sección 5.6.
+> **Estado:** diagrama de entidades y relaciones aprobado (2026-12-23). Es un modelo **lógico**: la forma física de algunas entidades (marcadas con ⚙) se decide en la sección 5.7.
 
 ### 5.1 Diagrama de entidades y relaciones
 
@@ -123,9 +123,7 @@ Fly.io (región `iad`) y Supabase (región `us-east-1`) están en la costa este 
 erDiagram
   AUTH_USER ||--|| PROFILE : "tiene"
   PROFILE ||--o{ RANKING : "crea (máx. 3)"
-  RANKING ||--|{ RANKING_ENTRY : "ordena"
-  RANKING ||--o{ TIER_BREAK : "separa"
-  PLAYER ||--o{ RANKING_ENTRY : "aparece en"
+  RANKING }o..|{ PLAYER : "ordena (arreglo player_order)"
   PLAYER ||--o| BASE_RANKING_ENTRY : "aparece en"
   MLB_TEAM |o--o{ PLAYER : "tiene en su roster"
   PLAYER ||--o{ PLAYER_SEASON_STATS : "acumula"
@@ -189,17 +187,10 @@ erDiagram
     text name
     text platform "reglas de elegibilidad"
     int team_count "8 a 16"
+    int[] player_order "IDs de MLB en orden (sección 5.6)"
+    int[] tier_breaks "posiciones donde empieza cada tier"
     timestamptz created_at
     timestamptz updated_at
-  }
-  RANKING_ENTRY {
-    uuid ranking_id PK, FK "⚙"
-    int player_id PK, FK
-    int rank
-  }
-  TIER_BREAK {
-    uuid ranking_id PK, FK "⚙"
-    int before_rank PK
   }
   DRAFT {
     uuid id PK
@@ -241,9 +232,7 @@ erDiagram
 | `PLAYER_POSITION_GAMES` | Juegos por posición y temporada, copiados de la API de MLB. Permiten recalcular la elegibilidad cuando cambian las reglas aunque la API no esté disponible, y consultar los datos de origen desde la BD. | DAT-01, DAT-03 |
 | `PLAYER_ELIGIBILITY` | Posiciones elegibles de cada jugador en cada plataforma, calculadas a partir de `PLAYER_POSITION_GAMES` con las reglas del archivo JSON. | DAT-03, RNK-01, RNK-06 |
 | `BASE_RANKING_ENTRY` | El ranking base: una fila por jugador con su orden. Es una sola lista (~1.000 filas), así que no necesita formato compacto. | DAT-02 |
-| `RANKING` | Ranking de un usuario: nombre, plataforma y número de equipos. | RNK-01, RNK-04 |
-| `RANKING_ENTRY` ⚙ | El orden de los jugadores dentro de un ranking (copia del base al crearlo). | RNK-01, RNK-02 |
-| `TIER_BREAK` ⚙ | Separadores de tier dentro de un ranking. | RNK-05 |
+| `RANKING` | Ranking de un usuario: nombre, plataforma, número de equipos, orden de los jugadores (copia del base al crearlo) y separadores de tier, estos dos últimos como arreglos (sección 5.6). | RNK-01, RNK-02, RNK-04, RNK-05 |
 | `DRAFT` | Un mock draft (solo contra CPUs o sala multijugador) y su configuración. | MCK-01, MCK-02, MCK-07 |
 | `DRAFT_TEAM` | Cada equipo del draft: su lugar en el orden, quién lo controla (usuario, CPU o libre) y qué ranking eligió su usuario. Ese ranking ordena su lista de disponibles y lo usa el servidor para el autopick, también cuando el usuario está desconectado. | MCK-04, MCK-05, MCK-07, MCK-08 |
 | `DRAFT_PICK` | Cada pick hecho. La ronda se deriva de `pick_number` y del número de equipos. | MCK-02, MCK-06, MCK-08 |
@@ -284,26 +273,48 @@ Estos catálogos son fijos y cambian solo con una versión nueva de la app, así
 
 - **Unicidad:** un jugador aparece una sola vez por ranking, una sola vez en el ranking base y una sola vez por draft (`DRAFT_PICK`: único por `draft_id` + `player_id`). Un usuario ocupa como máximo un equipo por draft (único por `draft_id` + `user_id`).
 - **Máximo 3 rankings por usuario (RNK-04):** lo valida el servidor dentro de una transacción al crear; la BD no tiene una restricción nativa para eso.
-- **Borrar un ranking:** sus entradas y tiers se borran en cascada. Los equipos de draft que lo usaban pasan a usar el ranking base (`ranking_id` a `null`).
+- **Borrar un ranking:** su orden y sus tiers se borran con él, porque están en la misma fila. Los equipos de draft que lo usaban pasan a usar el ranking base (`ranking_id` a `null`).
 - **Eliminar la cuenta (GEN-04), decidido el 2026-12-23:**
   - Se borra el usuario de Supabase Auth; en cascada se borran su `PROFILE` y sus rankings.
   - En los drafts donde participó, su equipo queda sin dueño (`user_id` a `null`), y si era anfitrión, `host_user_id` queda en `null`. Así no se borra el draft que también es de los demás participantes.
   - Los drafts sin ningún participante humano restante se borran.
   - Descartado: borrar en cascada los drafts que creó, porque los demás participantes perderían drafts que también son suyos.
-- **Actualizar el ranking base (DAT-02):** reemplaza `BASE_RANKING_ENTRY` en una transacción; no toca `RANKING_ENTRY`.
+- **Actualizar el ranking base (DAT-02):** reemplaza `BASE_RANKING_ENTRY` en una transacción; no toca los rankings de usuario.
 - **Jugadores que se pueden draftear:** solo los del ranking base vigente. Un jugador que se retira o deja MLB se quita del CSV del ranking base (DAT-02) y deja de aparecer en drafts nuevos, aunque siga en rankings de usuario creados antes.
 - **Jugadores que no están en el ranking elegido** (por ejemplo, añadidos al ranking base después de crearlo): en el draft room y en el autopick aparecen al final de la lista, en el orden del ranking base (aclaración de MCK-04 y MCK-05).
 
-### 5.6 Decisiones pendientes del modelo
+### 5.6 Orden del ranking y tiers (decidido el 2026-12-24)
+
+**Decisión:** el orden y los tiers de cada ranking de usuario se guardan como dos arreglos en la fila de `RANKING`:
+
+- `player_order int[]`: los IDs de MLB de los jugadores, en orden. La posición en el arreglo es el número de ranking.
+- `tier_breaks int[]`: las posiciones, en orden ascendente, donde empieza un tier nuevo. Por ejemplo, `[13, 31]` significa un separador antes del jugador 13 y otro antes del 31.
+
+**Motivo:** el límite de 500 MB del plan gratuito de Supabase. Estimación con rankings de ~1.000 jugadores (las cifras dependen del tamaño real del ranking base y de la compresión de PostgreSQL):
+
+| Opción | Tamaño por ranking | Rankings en ~500 MB | Al mover un jugador |
+|---|---|---|---|
+| Arreglos en `RANKING` (elegida) | ~4 KB | ~120.000 (≈ 40.000 usuarios) | Se reescribe un valor de ~4 KB |
+| Una fila por jugador | ~85 KB (filas e índice) | ~6.000 (≈ 2.000 usuarios) | Se reescriben hasta 1.000 filas |
+
+**Descartado:** guardar solo las diferencias con el ranking base: ocupa menos, pero se complica cuando cambia el ranking base (DAT-02).
+
+**Cómo se usa:**
+- **Guardado automático (RNK-04):** el frontend envía el orden completo poco después de cada cambio, no un pedido por cada movimiento.
+- **Validación en el servidor (RNF-02):** IDs sin repetir y existentes en `PLAYER`; separadores sin repetir, en orden y dentro de la lista. PostgreSQL no admite claves foráneas sobre los elementos de un arreglo, así que lo valida el servidor. Como los jugadores nunca se borran, basta con validar al guardar.
+- **Tiers en pantalla (RNK-05):** los separadores son elementos de la lista que se arrastran como un jugador más. Al guardar, el frontend convierte la lista en los dos arreglos, y al cargar, al revés.
+- **Ranking base:** sigue con una fila por jugador (`BASE_RANKING_ENTRY`): es una sola lista y así es más fácil validarla al cargar el CSV.
+- **Limitación aceptada:** no se puede consultar con SQL en qué posición tiene un jugador cada usuario. Ningún requerimiento del MVP lo necesita.
+
+### 5.7 Decisiones pendientes del modelo
 
 Las entidades marcadas con ⚙ y el estado del draft en curso se deciden en los siguientes pasos:
 
-1. **Orden del ranking y tiers de forma compacta** (límite de 500 MB): por ejemplo, guardar el orden como un arreglo de IDs en `RANKING` en vez de una fila por jugador.
-2. **Elegibilidad por plataforma:** cómo se guardan las posiciones (filas, arreglo o máscara de bits) y qué posiciones distingue cada plataforma.
-3. **Estado del draft en curso:** qué vive en memoria del servidor (temporizador, conexiones) y qué se escribe en la BD en cada pick, para soportar reconexión (MCK-08) y reinicios del servidor.
+1. **Elegibilidad por plataforma:** cómo se guardan las posiciones (filas, arreglo o máscara de bits) y qué posiciones distingue cada plataforma.
+2. **Estado del draft en curso:** qué vive en memoria del servidor (temporizador, conexiones) y qué se escribe en la BD en cada pick, para soportar reconexión (MCK-08) y reinicios del servidor.
 
 ## 6. Pendiente de definir
 
 - Nombre del dominio.
 - Estructura del frontend: componentes, manejo de estado, rutas y comunicación con la API.
-- Estructura del backend: capas, decisiones pendientes del modelo de datos (sección 5.6), contrato de la API y del protocolo de Socket.IO, y manejo de errores.
+- Estructura del backend: capas, decisiones pendientes del modelo de datos (sección 5.7), contrato de la API y del protocolo de Socket.IO, y manejo de errores.
