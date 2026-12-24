@@ -197,6 +197,7 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 ### MCK-08 Desconexión y reconexión — Alta ✅
 - Si un participante se desconecta, sus picks se hacen por autopick hasta que vuelva.
 - Al reabrir el enlace, el participante recupera su equipo y ve el estado actual del draft.
+- Aclaración (2026-12-24): cuando le toca a un participante desconectado, se esperan 10 segundos de gracia antes del autopick. Si el servidor se reinicia a mitad de un pick, ese pick vuelve a empezar con el tiempo completo. Un draft sin actividad durante 7 días se da por abandonado.
 
 ### MCK-09 Historial de drafts — Media
 - El usuario puede ver la lista de sus drafts terminados y abrir el resultado de cualquiera.

@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); orden del ranking y tiers, y elegibilidad por plataforma (2026-12-24). En curso: decisiones pendientes del modelo de datos (sección 5.8). Pendientes: ver sección 6.
+> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); modelo de datos completo: orden del ranking y tiers, elegibilidad por plataforma y estado del draft en curso (2026-12-24). Pendientes: ver sección 6.
 
 ## 1. Stack tecnológico
 
@@ -115,7 +115,7 @@ Fly.io (región `iad`) y Supabase (región `us-east-1`) están en la costa este 
 
 ## 5. Modelo de datos
 
-> **Estado:** diagrama de entidades y relaciones aprobado (2026-12-23). La forma física de los rankings y de la elegibilidad se fija en las secciones 5.6 y 5.7; lo que falta decidir está en la 5.8.
+> **Estado:** completo. Diagrama de entidades y relaciones aprobado el 2026-12-23; decisiones sobre rankings (5.6), elegibilidad (5.7) y estado del draft (5.8) tomadas el 2026-12-24.
 
 ### 5.1 Diagrama de entidades y relaciones
 
@@ -200,6 +200,9 @@ erDiagram
     text status "lobby | in_progress | completed | abandoned"
     jsonb config "plataforma, equipos, roster, puntuación, categorías, tiempo por pick"
     int rounds "calculado del roster"
+    timestamptz created_at
+    timestamptz pick_deadline "vencimiento del pick actual; null sin límite"
+    timestamptz last_activity_at "para detectar abandono (sección 5.8)"
     timestamptz created_at
     timestamptz started_at
     timestamptz completed_at
@@ -326,12 +329,37 @@ Estos catálogos son fijos y cambian solo con una versión nueva de la app, así
 
 **Plataforma del draft:** la elegibilidad depende de la plataforma, y el draft la necesita para que las CPUs y el autopick sepan dónde cabe cada jugador (MCK-03, MCK-05). Por eso la plataforma es parte obligatoria de `DRAFT.config` (aclaración de MCK-01). En un draft multijugador rige la plataforma del draft para todos; de los rankings de los participantes solo se usa el orden.
 
-### 5.8 Decisiones pendientes del modelo
+### 5.8 Estado del draft en curso (decidido el 2026-12-24)
 
-1. **Estado del draft en curso:** qué vive en memoria del servidor (temporizador, conexiones) y qué se escribe en la BD en cada pick, para soportar reconexión (MCK-08) y reinicios del servidor.
+**Problema:** el servidor es una sola máquina que se reinicia en cada despliegue (y a veces por mantenimiento de Fly.io). Un estado solo en memoria se perdería; un estado solo en la BD no puede llevar temporizadores, que corren dentro de un proceso.
+
+**Decisión:** la BD guarda lo que no se puede perder; la memoria, lo que se puede reconstruir.
+
+| En la BD (sobrevive a reinicios) | En memoria del servidor (se reconstruye) |
+|---|---|
+| `DRAFT`: estado, configuración, `pick_deadline` (hora en que vence el pick actual) y `last_activity_at` | El temporizador del pick actual |
+| `DRAFT_TEAM`: quién ocupa cada equipo, desde el lobby | Qué participantes están conectados |
+| `DRAFT_PICK`: cada pick, guardado antes de avisar a los demás | Una copia del draft cargada desde la BD: picks, jugadores disponibles, rankings y elegibilidad para el autopick |
+
+**Cómo funciona:**
+- **Pick actual:** no se guarda; es la cantidad de picks hechos más uno.
+- **Flujo de un pick:** el servidor valida el turno (RNF-02), guarda el pick en la BD, actualiza `pick_deadline` y `last_activity_at` en la misma transacción y luego lo envía a todos por Socket.IO. Guardar en la misma región tarda milisegundos, dentro de lo que pide RNF-01.
+- **Sin carreras:** las acciones de cada draft se procesan una por una (una cola por draft), así que un pick manual y el autopick del temporizador no chocan. La clave primaria de `DRAFT_PICK` (`draft_id` + `pick_number`) impide además guardar dos veces el mismo pick.
+- **CPUs y autopick:** los hace siempre el servidor, con el mismo flujo que un pick manual.
+- **Reinicio del servidor:** al arrancar, carga los drafts `in_progress` y reanuda sus temporizadores. El pick que estaba en curso vuelve a empezar con el tiempo completo, porque durante la caída nadie podía elegir. Los navegadores se reconectan solos y reciben el estado completo, igual que en una reconexión normal (MCK-08).
+- **Turno de un participante desconectado (MCK-08):** se esperan 10 segundos de gracia y luego se hace autopick. Si vuelve a tiempo, elige él; si no, los demás no esperan el temporizador completo cada ronda.
+- **Drafts abandonados:** un draft en `lobby` o `in_progress` sin actividad durante 7 días pasa a `abandoned` y se libera de la memoria. Mientras tanto, un draft solo contra CPUs y sin límite de tiempo queda esperando al usuario.
+- Los 10 segundos y los 7 días son constantes del código, fáciles de ajustar.
+
+**Descartado:**
+- Redis u otro almacén externo: con una sola máquina no aporta nada y es un servicio más que pagar y mantener.
+- Leer todo de la BD en cada acción: más lento y no resuelve los temporizadores.
+- Respetar el vencimiento original tras un reinicio: castiga al usuario por una caída que no es suya.
+
+**Limitación aceptada:** cada draft vive en un solo proceso. Si algún día hace falta más de una máquina, habrá que añadir un adaptador de Socket.IO (por ejemplo, con Redis) y repartir los drafts entre máquinas. Con el pico esperado de 50 usuarios no hace falta.
 
 ## 6. Pendiente de definir
 
 - Nombre del dominio.
 - Estructura del frontend: componentes, manejo de estado, rutas y comunicación con la API.
-- Estructura del backend: capas, decisiones pendientes del modelo de datos (sección 5.8), contrato de la API y del protocolo de Socket.IO, y manejo de errores.
+- Estructura del backend: capas, contrato de la API y del protocolo de Socket.IO, y manejo de errores.
