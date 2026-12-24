@@ -4,13 +4,15 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Only for pull requests: a run on main may be in the middle of a deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
@@ -30,3 +32,33 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+      # The image is what gets deployed: build it and check that it starts.
+      - name: Build Docker image
+        run: docker build -t fbutils .
+      - name: Smoke test the image
+        run: |
+          docker run -d --name fbutils -p 3000:3000 fbutils
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/health
+          curl -fsS -o /dev/null http://localhost:3000/
+      - name: Container logs
+        if: failure()
+        run: docker logs fbutils
+
+  deploy:
+    needs: ci
+    # Off until the Fly.io account exists and DEPLOY_ENABLED is set to "true".
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      # Pinned to a commit (release 1.6): this job holds the deploy token.
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1
+      # --ha=false: no spare machine, because draft state lives in memory.
+      - run: flyctl deploy --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

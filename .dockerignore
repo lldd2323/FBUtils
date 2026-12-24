@@ -1,0 +1,11 @@
+# Keep the build context small and secrets out of it.
+.git
+.github
+.claude
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/*.log
+**/*.tsbuildinfo
