@@ -113,16 +113,17 @@ interface DraftConfig {
   roster: { slot: RosterSlot; count: number }[];  // las rondas = suma de count
   scoring: "h2h_categories" | "roto";
   categories: { hitting: string[]; pitching: string[] };  // de la lista soportada (requirements.md, sección 6)
-  pickSeconds: number | null;              // null = sin límite; solo en drafts sin otros humanos (MCK-05)
-  draftOrder: "random" | number;           // posición del creador (1..teamCount) o aleatoria
+  pickSeconds: number | null;              // null = sin límite; solo si cpuCount = teamCount − 1 (sin otros humanos, MCK-05)
+  draftOrder: "random" | number;           // posición del creador (1..teamCount) o aleatoria (sección 3.5)
+  cpuCount: number;                        // equipos de CPU, de 0 a teamCount − 1; teamCount − 1 = draft solo contra CPUs
 }
 
 type DraftStatus = "lobby" | "in_progress" | "completed" | "abandoned";
 
 interface DraftTeam {
   id: string;
-  slot: number;                     // 1..teamCount, lugar en el orden
-  kind: "open" | "human" | "cpu";
+  slot: number | null;              // 1..teamCount, lugar en el orden; null en el lobby (se asigna al iniciar)
+  kind: "human" | "cpu";            // en el lobby solo hay equipos humanos; los de CPU se crean al iniciar
   displayName: string | null;       // nombre visible del usuario; null en CPU, libre o cuenta borrada
   connected: boolean;               // solo tiene sentido en "human"
 }
@@ -238,14 +239,20 @@ Un usuario solo ve y cambia sus propios rankings; los demás responden `404 NOT_
 ### 3.5 Drafts 🔒
 
 **`POST /api/drafts`** — MCK-01, MCK-02, MCK-07
-- Cuerpo: `{ config: DraftConfig; mode: "solo" | "room"; rankingId?: string | null }`.
-  - `mode: "solo"`: todos los demás equipos quedan como CPU.
-  - `mode: "room"`: los demás equipos quedan libres; el anfitrión decide después cuáles son CPU.
+- Cuerpo: `{ config: DraftConfig; rankingId?: string | null }`.
+  - `config.cpuCount = teamCount − 1`: draft solo contra CPUs; nadie más puede unirse.
+  - `config.cpuCount` menor: sala multijugador; quedan `teamCount − cpuCount − 1` lugares para invitados.
   - `rankingId`: ranking del creador para su lista y su autopick; `null` u omitido = ranking base.
-- El creador ocupa el equipo de la posición `draftOrder`, o el 1 si es `"random"` (el orden se sortea al iniciar).
-- Valida que las categorías estén en la lista soportada, que el roster tenga al menos un hueco y que `pickSeconds` no sea `null` en `mode: "room"`.
+- El creador queda como participante del lobby, igual que los invitados que se unan después.
+- Valida que las categorías estén en la lista soportada, que el roster tenga al menos un hueco y que `pickSeconds` solo sea `null` si `cpuCount = teamCount − 1`.
 - `201 { id: string; inviteToken: string }`. El frontend arma el enlace de invitación con el token.
-- En los dos modos el draft empieza en `lobby` y se inicia con `draft:start` (mismo flujo en código y pruebas).
+- Los dos casos empiezan en `lobby` y se inician con `draft:start` (mismo flujo en código y pruebas).
+
+**Orden del draft (aclaración de MCK-01 y MCK-07):** el lobby es una lista de participantes, sin posiciones. Las posiciones se asignan al iniciar:
+- Si `draftOrder` es un número, el creador conserva esa posición y los demás equipos (humanos y CPU) se sortean entre las restantes.
+- Si `draftOrder` es `"random"`, se sortean todas las posiciones, la del creador incluida.
+
+Así nadie gana nada por entrar antes a la sala.
 
 **`GET /api/drafts/:id`** — MCK-06
 - Solo para el anfitrión y los participantes; los demás reciben `404 NOT_FOUND`.
@@ -270,10 +277,10 @@ Todos los eventos llevan una función de respuesta (*acknowledgement*) que recib
 
 | Evento | Datos | Quién y cuándo | Respuesta correcta |
 |---|---|---|---|
-| `draft:join` | `{ draftId } \| { inviteToken }` | Cualquier usuario. En `lobby`, ocupa un equipo libre si no tiene uno. En cualquier estado, quien ya tiene equipo lo recupera | `{ ok: true, state: DraftSnapshot }` |
+| `draft:join` | `{ draftId } \| { inviteToken }` | Cualquier usuario. En `lobby`, se une como participante si quedan lugares para humanos (`teamCount − cpuCount`). En cualquier estado, quien ya tiene equipo lo recupera | `{ ok: true, state: DraftSnapshot }` |
 | `draft:setRanking` | `{ draftId, rankingId: string \| null }` | Un participante, antes de que termine el draft. El ranking debe ser suyo | `{ ok: true }` |
-| `draft:setTeams` | `{ draftId, cpuSlots: number[] }` | El anfitrión, en `lobby`. Los lugares indicados pasan a CPU; el resto de lugares sin humano quedan libres | `{ ok: true }` |
-| `draft:start` | `{ draftId }` | El anfitrión, en `lobby`. Los lugares libres que queden pasan a CPU; si el orden es aleatorio, se sortea | `{ ok: true }` |
+| `draft:setCpuCount` | `{ draftId, cpuCount: number }` | El anfitrión, en `lobby`. Cambia cuántos equipos son CPU (MCK-07). No puede dejar menos lugares que los humanos ya unidos, ni bajar de `teamCount − 1` si `pickSeconds` es `null` | `{ ok: true }` |
+| `draft:start` | `{ draftId }` | El anfitrión, en `lobby`. Los lugares que no ocupó ningún humano pasan a CPU, y se asignan las posiciones (sección 3.5) | `{ ok: true }` |
 | `draft:pick` | `{ draftId, pickNumber, playerId }` | El dueño del turno, en `in_progress`. `pickNumber` debe ser el pick actual, para que un pick enviado tarde no caiga en otro turno | `{ ok: true }` |
 
 ### 4.4 Del servidor a la sala
@@ -282,13 +289,15 @@ Las acciones de cada draft se procesan una por una (architecture.md, sección 5.
 
 | Evento | Datos | Cuándo |
 |---|---|---|
-| `draft:lobbyUpdated` | `{ teams: DraftTeam[] }` | Alguien ocupa un lugar o el anfitrión cambia los equipos de CPU |
-| `draft:started` | `{ teams: DraftTeam[]; currentPick: CurrentPick; serverTime: string }` | Se inició el draft (con el orden final de equipos) |
+| `draft:lobbyUpdated` | `{ teams: DraftTeam[]; cpuCount: number }` | Alguien se une al lobby o el anfitrión cambia la cantidad de CPUs |
+| `draft:started` | `{ teams: DraftTeam[]; currentPick: CurrentPick; serverTime: string }` | Se inició el draft, con todos los equipos (humanos y CPU) y sus posiciones |
 | `draft:pickMade` | `{ pick: DraftPick; auto: boolean; currentPick: CurrentPick \| null; serverTime: string }` | Se hizo un pick. `auto` indica si fue autopick o de CPU; solo se envía en el momento, no se guarda. `currentPick` es `null` si fue el último |
 | `draft:presence` | `{ teamId: string; connected: boolean }` | Un participante se conectó o se desconectó |
 | `draft:timerReset` | `{ currentPick: CurrentPick; serverTime: string }` | Tras un reinicio del servidor, el pick actual vuelve a empezar con el tiempo completo |
 | `draft:completed` | `{}` | Terminó el draft (los clientes ya tienen todos los picks) |
 | `draft:abandoned` | `{}` | El draft pasó a abandonado (7 días sin actividad) |
+
+**Jugadores que no caben (MCK-04):** el navegador desactiva el botón de draftear y atenúa en la lista a los jugadores que no caben en el roster del equipo. Usa la misma función del código compartido que el servidor ejecuta en cada pick, en el autopick y en las CPUs, y que ordena el roster por posición en pantalla. La función prueba todas las formas de acomodar a los jugadores ya elegidos (por ejemplo, mover a un jugador elegible en 2B y SS de SS a 2B para que quepa un SS). Mientras quede banca libre, cualquier jugador cabe. `NO_ROSTER_SLOT` queda como red de seguridad ante un navegador manipulado (RNF-02).
 
 **Cuenta regresiva:** cada navegador calcula la diferencia entre su reloj y `serverTime`, y la aplica a `deadline`. Así la cuenta coincide en todos aunque los relojes de los equipos no estén en hora.
 
@@ -299,7 +308,8 @@ Las acciones de cada draft se procesan una por una (architecture.md, sección 5.
 | `UNAUTHENTICATED` | Token inválido o caducado |
 | `VALIDATION_FAILED` | Los datos no cumplen el esquema |
 | `DRAFT_NOT_FOUND` | No existe el draft o el enlace, o no participas en un draft que ya empezó |
-| `DRAFT_FULL` | No quedan equipos libres en el lobby |
+| `DRAFT_FULL` | No quedan lugares para humanos en el lobby |
+| `INVALID_CPU_COUNT` | La cantidad de CPUs deja menos lugares que los humanos ya unidos, o deja otros humanos en un draft sin límite de tiempo |
 | `DRAFT_WRONG_STATUS` | La acción no corresponde al estado del draft (por ejemplo, `draft:pick` en el lobby) |
 | `NOT_HOST` | La acción es solo para el anfitrión |
 | `NOT_YOUR_TURN` | El pick actual es de otro equipo |

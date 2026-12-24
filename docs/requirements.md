@@ -167,6 +167,7 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 - El número de rondas se calcula a partir del roster.
 - Hay configuraciones predefinidas (por ejemplo, "estándar 12 equipos 5x5") que se pueden ajustar.
 - Aclaración (2026-12-24): la configuración incluye obligatoriamente la plataforma (ESPN, Yahoo, CBS o Fantrax), que define la elegibilidad de los jugadores en ese draft para todos los participantes. El roster puede incluir huecos LF, CF y RF; las configuraciones predefinidas usan solo OF.
+- Aclaración (2026-12-24): si el creador elige su posición de pick, la conserva y los demás equipos (humanos y CPU) se sortean entre las posiciones restantes al iniciar el draft; si elige "aleatoria", se sortean todas. El orden de llegada a la sala no influye.
 
 ### MCK-02 Draft snake contra CPUs — Alta ✅
 - El usuario puede iniciar un draft donde los demás equipos son CPUs; el orden se invierte en cada ronda.
@@ -181,6 +182,7 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 - El usuario ve: lista de jugadores disponibles ordenada por su ranking elegido (o el base), tablero de picks por ronda y equipo, su roster por posición y el pick actual.
 - La lista de disponibles se puede filtrar por posición y por uno o varios equipos, y buscar por nombre.
 - Aclaración (2026-12-23): los jugadores que no están en el ranking elegido (por ejemplo, añadidos al ranking base después de crearlo) aparecen al final de la lista, en el orden del ranking base. El autopick (MCK-05) sigue el mismo orden. Solo se pueden draftear los jugadores del ranking base vigente.
+- Aclaración (2026-12-24): los jugadores que no caben en ningún hueco libre del roster del usuario (teniendo en cuenta que los ya elegidos se pueden reacomodar) se ven atenuados y no se pueden draftear. Mientras quede banca libre, cualquier jugador cabe.
 
 ### MCK-05 Temporizador y autopick — Alta ✅
 - El tiempo por pick es configurable (incluida la opción sin límite en drafts solo contra CPUs).
@@ -193,6 +195,7 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 - El usuario puede crear una sala y compartir un enlace; quien lo abre (con sesión iniciada) ocupa un equipo libre.
 - El anfitrión decide cuántos equipos quedan para CPUs e inicia el draft; los picks de cualquier participante se ven en todos los navegadores en menos de 1 segundo (ver RNF-01).
 - Solo el usuario dueño del turno puede hacer el pick (validado en el servidor).
+- Aclaración (2026-12-24): en el lobby, quien abre el enlace se une como participante si quedan lugares para humanos; la posición de su equipo se sortea al iniciar (ver MCK-01). Los lugares que nadie ocupe al iniciar pasan a CPU.
 
 ### MCK-08 Desconexión y reconexión — Alta ✅
 - Si un participante se desconecta, sus picks se hacen por autopick hasta que vuelva.
