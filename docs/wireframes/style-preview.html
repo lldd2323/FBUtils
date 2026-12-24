@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FBUtils · Propuesta de estilo</title>
+<!-- Solo para esta vista previa. En la app, las fuentes se sirven desde nuestro propio servidor (sin Google Fonts). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Superficies */
+    --paper: #FBF8F1;        /* fondo general, crema */
+    --surface: #FFFDF8;      /* tarjetas y listas */
+    --surface-sunken: #F3EDE0;
+    --border: #E2D9C6;       /* bordes, tono cuero claro */
+    --border-strong: #C9BC9F;
+
+    /* Texto */
+    --ink: #1B2A41;          /* texto principal, azul marino tinta */
+    --ink-muted: #5E6472;
+    --ink-inverse: #FFFDF8;
+
+    /* Marca */
+    --navy: #14213D;         /* barra superior y títulos */
+    --primary: #1E4FA3;      /* azul: acciones, enlaces, foco */
+    --primary-hover: #183F82;
+    --primary-tint: #E7EEF8;  /* fila seleccionada, fondo de acento */
+    --stitch: #B3202A;       /* rojo costura: detalles y urgencia del temporizador */
+
+    /* Semánticos */
+    --success: #276B2C;  --success-tint: #E8F3E9;
+    --warning: #9A5B00;  --warning-tint: #FBF1DE;
+    --error:   #B42318;  --error-tint:   #FCECEA;
+    --info:    var(--primary); --info-tint: var(--primary-tint);
+
+    /* Posiciones (siempre acompañadas del texto de la posición) */
+    --pos-c:  #7A4E2D;  --pos-c-bg:  #F3E9DF;
+    --pos-if: #1E4FA3;  --pos-if-bg: #E7EEF8;
+    --pos-of: #2E6B3A;  --pos-of-bg: #E6F1E8;
+    --pos-dh: #5E6472;  --pos-dh-bg: #ECEDEF;
+    --pos-sp: #8A2432;  --pos-sp-bg: #F7E6E8;
+    --pos-rp: #6B3FA0;  --pos-rp-bg: #EFE8F7;
+
+    /* Tipografía */
+    --font-display: "Zilla Slab", Georgia, serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    /* Forma */
+    --radius-sm: 4px;
+    --radius: 6px;
+    --radius-lg: 10px;
+    --row-h: 32px;
+    --shadow-pop: 0 8px 24px rgba(20, 33, 61, .14);
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 16px; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: var(--font-body); font-size: 0.875rem; line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  h1, h2, h3 { font-family: var(--font-display); color: var(--navy); margin: 0; line-height: 1.2; }
+  h1 { font-size: 1.875rem; font-weight: 700; }
+  h2 { font-size: 1.5rem; font-weight: 600; }
+  h3 { font-size: 1.125rem; font-weight: 600; }
+  a { color: var(--primary); }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+  /* Barra superior */
+  .topbar { background: var(--navy); color: var(--ink-inverse); border-bottom: 3px solid var(--stitch); }
+  .topbar .in { max-width: 1280px; margin: 0 auto; padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 28px; }
+  .logo { font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; letter-spacing: .5px; display: flex; align-items: center; gap: 8px; }
+  .logo .fb { color: var(--stitch); }
+  .ball { width: 22px; height: 22px; border-radius: 50%; background: #FFFDF8; position: relative; overflow: hidden; }
+  .ball::before, .ball::after { content: ""; position: absolute; top: -4px; width: 14px; height: 30px; border: 1.5px dashed var(--stitch); border-radius: 50%; }
+  .ball::before { left: -9px; } .ball::after { right: -9px; }
+  .nav { display: flex; gap: 4px; }
+  .nav a { color: #D9DEE8; text-decoration: none; padding: 8px 12px; border-radius: var(--radius); font-weight: 500; }
+  .nav a[aria-current] { color: #fff; background: rgba(255,255,255,.12); }
+  .nav a:hover { color: #fff; }
+  .topbar .right { margin-left: auto; display: flex; gap: 12px; align-items: center; font-size: .8125rem; color: #D9DEE8; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 32px 24px 64px; }
+  section.block { margin-bottom: 56px; }
+  .eyebrow { font-size: .75rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--stitch); font-weight: 600; margin-bottom: 6px; }
+  .lede { color: var(--ink-muted); margin: 6px 0 20px; max-width: 70ch; }
+
+  /* Tarjetas */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .card-h { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+
+  /* Botones */
+  .btn { font: inherit; font-weight: 500; height: 36px; padding: 0 14px; border-radius: var(--radius); border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); }
+  .btn-secondary:hover { background: var(--surface-sunken); }
+  .btn-ghost { background: transparent; color: var(--primary); }
+  .btn-ghost:hover { background: var(--primary-tint); }
+  .btn-danger { background: var(--error); color: #fff; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn-sm { height: 28px; padding: 0 10px; font-size: .8125rem; }
+
+  /* Campos */
+  .input { font: inherit; height: 36px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: #fff; color: var(--ink); min-width: 220px; }
+  .input:focus { outline: 2px solid var(--primary); outline-offset: 0; border-color: var(--primary); }
+  .input.err { border-color: var(--error); }
+  .help-err { color: var(--error); font-size: .75rem; margin-top: 4px; }
+
+  /* Chips de filtro */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font: inherit; font-size: .8125rem; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+  /* Insignias de posición */
+  .pos { display: inline-block; font-size: .6875rem; font-weight: 600; padding: 1px 6px; border-radius: var(--radius-sm); margin-right: 3px; letter-spacing: .3px; }
+  .pos.c  { color: var(--pos-c);  background: var(--pos-c-bg); }
+  .pos.if { color: var(--pos-if); background: var(--pos-if-bg); }
+  .pos.of { color: var(--pos-of); background: var(--pos-of-bg); }
+  .pos.dh { color: var(--pos-dh); background: var(--pos-dh-bg); }
+  .pos.sp { color: var(--pos-sp); background: var(--pos-sp-bg); }
+  .pos.rp { color: var(--pos-rp); background: var(--pos-rp-bg); }
+
+  /* Lista de ranking */
+  .rank-list { list-style: none; margin: 0; padding: 0; }
+  .rank-row { height: var(--row-h); display: grid; grid-template-columns: 44px 20px 40px 1fr 56px 140px 34px; align-items: center; border-bottom: 1px solid #EFE8DA; padding-right: 8px; }
+  .rank-row:hover { background: #FAF5EA; }
+  .rank-row.selected { background: var(--primary-tint); }
+  .round { height: 100%; display: flex; align-items: center; justify-content: center; font-size: .6875rem; font-weight: 600; color: var(--ink-muted); border-right: 1px solid var(--border); }
+  .round.odd { background: var(--surface-sunken); }
+  .round.start { color: var(--navy); }
+  .grip { color: #857858; cursor: grab; text-align: center; user-select: none; }
+  .num { text-align: right; padding-right: 10px; color: var(--ink-muted); font-weight: 500; }
+  .name { font-weight: 500; }
+  .team { color: var(--ink-muted); font-size: .8125rem; }
+  .rank-input { width: 30px; height: 22px; font: inherit; font-size: .75rem; text-align: center; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--ink-muted); }
+  .rank-row:hover .rank-input { border-color: var(--border-strong); background: #fff; }
+
+  .tier { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px 0 64px; background: var(--paper); }
+  .tier span { font-family: var(--font-display); font-weight: 600; color: var(--navy); font-size: .875rem; }
+  .tier::after { content: ""; flex: 1; border-top: 2px dashed var(--stitch); opacity: .55; }
+
+  .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: .8125rem; color: var(--ink-muted); }
+  .switch i { width: 32px; height: 18px; border-radius: 999px; background: var(--primary); position: relative; }
+  .switch i::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+
+  /* Draft Room */
+  .draft-grid { display: grid; grid-template-columns: 1fr 300px; gap: 16px; }
+  .clock { display: flex; align-items: center; gap: 16px; padding: 14px 18px; background: var(--navy); color: #fff; border-radius: var(--radius-lg); margin-bottom: 16px; }
+  .clock .label { font-size: .75rem; letter-spacing: 1.5px; text-transform: uppercase; color: #AEB8CC; }
+  .clock .who { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; }
+  .clock .time { margin-left: auto; font-family: var(--font-display); font-size: 2rem; font-weight: 700; color: #fff; background: var(--stitch); padding: 2px 14px; border-radius: var(--radius); }
+  .clock .meta { font-size: .8125rem; color: #AEB8CC; }
+
+  .avail-row { height: var(--row-h); display: grid; grid-template-columns: 44px 1fr 56px 150px 84px; align-items: center; border-bottom: 1px solid #EFE8DA; padding: 0 10px 0 0; }
+  .avail-row:hover { background: #FAF5EA; }
+  .avail-row.nofit { opacity: .45; }
+  .avail-row.nofit:hover { background: transparent; }
+  .avail-tier { height: 26px; display: flex; align-items: center; gap: 10px; padding-left: 44px; font-family: var(--font-display); font-weight: 600; font-size: .8125rem; color: var(--navy); }
+  .avail-tier::after { content: ""; flex: 1; border-top: 2px dashed var(--stitch); opacity: .55; margin-right: 10px; }
+
+  .roster { padding: 8px 0; }
+  .slot { display: grid; grid-template-columns: 48px 1fr; align-items: center; height: 30px; padding: 0 14px; border-bottom: 1px solid #EFE8DA; }
+  .slot b { font-size: .75rem; color: var(--ink-muted); font-weight: 600; }
+  .slot .empty { color: var(--ink-muted); font-style: italic; }
+
+  .board { overflow-x: auto; }
+  .board table { border-collapse: collapse; width: 100%; min-width: 900px; font-size: .75rem; }
+  .board th { font-family: var(--font-display); font-weight: 600; color: var(--navy); background: var(--surface-sunken); border: 1px solid var(--border); padding: 6px; text-align: left; }
+  .board th.me { background: var(--primary-tint); color: var(--primary); }
+  .board td { border: 1px solid var(--border); padding: 4px 6px; height: 44px; vertical-align: top; background: var(--surface); }
+  .board td.r { background: var(--surface-sunken); font-weight: 600; color: var(--ink-muted); width: 36px; text-align: center; vertical-align: middle; }
+  .board td.now { outline: 2px solid var(--stitch); outline-offset: -2px; background: #FFF6F4; }
+  .board .pk { color: var(--ink-muted); font-size: .6875rem; }
+  .board .pl { font-weight: 600; display: block; }
+  .board td.c  { border-left: 3px solid var(--pos-c); }
+  .board td.if { border-left: 3px solid var(--pos-if); }
+  .board td.of { border-left: 3px solid var(--pos-of); }
+  .board td.sp { border-left: 3px solid var(--pos-sp); }
+  .board td.rp { border-left: 3px solid var(--pos-rp); }
+  .board td.dh { border-left: 3px solid var(--pos-dh); }
+
+  /* Muestrario */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .sw { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+  .sw .c { height: 56px; }
+  .sw .t { padding: 8px 10px; font-size: .75rem; }
+  .sw .t b { display: block; font-size: .8125rem; }
+  .sw .t code { color: var(--ink-muted); }
+  .type-scale > div { display: flex; align-items: baseline; gap: 16px; padding: 8px 0; border-bottom: 1px solid #EFE8DA; }
+  .type-scale small { width: 150px; color: var(--ink-muted); font-size: .75rem; flex-shrink: 0; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .alert { padding: 10px 14px; border-radius: var(--radius); border: 1px solid; font-size: .8125rem; }
+  .alert.ok   { color: var(--success); background: var(--success-tint); border-color: #BFDCC1; }
+  .alert.warn { color: var(--warning); background: var(--warning-tint); border-color: #EBCF9C; }
+  .alert.bad  { color: var(--error);   background: var(--error-tint);   border-color: #F1C2BD; }
+  .alert.info { color: var(--primary); background: var(--primary-tint); border-color: #BDD0EE; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  @media (max-width: 900px) {
+    .draft-grid, .grid2 { grid-template-columns: 1fr; }
+    .nav { display: none; }
+    .rank-row { grid-template-columns: 36px 0 34px 1fr 44px 110px 30px; }
+    .grip { display: none; }
+    .avail-row { grid-template-columns: 36px 1fr 44px 1fr 74px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar"><div class="in">
+  <div class="logo"><span class="ball" aria-hidden="true"></span><span><span class="fb">FB</span>Utils</span></div>
+  <nav class="nav" aria-label="Principal">
+    <a href="#ranking" aria-current="page">Rankings</a>
+    <a href="#draft">Mock drafts</a>
+    <a href="#base">Ranking base</a>
+  </nav>
+  <div class="right"><span>ES · EN</span><span>Daniel</span></div>
+</div></header>
+
+<main>
+
+<!-- ============ 1. FUNDAMENTOS ============ -->
+<section class="block" id="fundamentos">
+  <div class="eyebrow">Propuesta de estilo · Béisbol clásico</div>
+  <h1>Fundamentos</h1>
+  <p class="lede">Papel crema, tinta azul marino y detalles en rojo costura, con azul como color de acción. Títulos con serifa de losa (Zilla Slab), que recuerda a marcadores y tarjetas antiguas; texto y tablas en Inter, más legible en tamaños pequeños.</p>
+
+  <h3 style="margin-bottom:10px">Colores</h3>
+  <div class="swatches">
+    <div class="sw"><div class="c" style="background:var(--paper)"></div><div class="t"><b>Papel</b><code>#FBF8F1</code> fondo</div></div>
+    <div class="sw"><div class="c" style="background:var(--surface)"></div><div class="t"><b>Superficie</b><code>#FFFDF8</code> listas</div></div>
+    <div class="sw"><div class="c" style="background:var(--border)"></div><div class="t"><b>Borde</b><code>#E2D9C6</code></div></div>
+    <div class="sw"><div class="c" style="background:var(--ink)"></div><div class="t"><b>Tinta</b><code>#1B2A41</code> texto</div></div>
+    <div class="sw"><div class="c" style="background:var(--ink-muted)"></div><div class="t"><b>Tinta suave</b><code>#5E6472</code></div></div>
+    <div class="sw"><div class="c" style="background:var(--navy)"></div><div class="t"><b>Marino</b><code>#14213D</code> barra, títulos</div></div>
+    <div class="sw"><div class="c" style="background:var(--primary)"></div><div class="t"><b>Azul (primario)</b><code>#1E4FA3</code> acciones</div></div>
+    <div class="sw"><div class="c" style="background:var(--stitch)"></div><div class="t"><b>Rojo costura</b><code>#B3202A</code> detalles</div></div>
+    <div class="sw"><div class="c" style="background:var(--success)"></div><div class="t"><b>Éxito</b><code>#276B2C</code></div></div>
+    <div class="sw"><div class="c" style="background:var(--warning)"></div><div class="t"><b>Advertencia</b><code>#9A5B00</code></div></div>
+    <div class="sw"><div class="c" style="background:var(--error)"></div><div class="t"><b>Error</b><code>#B42318</code></div></div>
+  </div>
+
+  <div class="grid2" style="margin-top:28px">
+    <div>
+      <h3 style="margin-bottom:6px">Tipografía</h3>
+      <div class="type-scale">
+        <div><small>Título 1 · Zilla 30/700</small><h1>Mis rankings</h1></div>
+        <div><small>Título 2 · Zilla 24/600</small><h2>Draft Room</h2></div>
+        <div><small>Título 3 · Zilla 18/600</small><h3>Tier 3</h3></div>
+        <div><small>Texto · Inter 16/400</small><span style="font-size:1rem">Texto de párrafos y formularios.</span></div>
+        <div><small>Tabla · Inter 14/400</small><span>Bobby Witt Jr. · KC · SS</span></div>
+        <div><small>Pequeño · Inter 12/500</small><span style="font-size:.75rem;font-weight:500;color:var(--ink-muted)">Ronda 3 · Pick 27</span></div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:10px">Componentes y estados</h3>
+      <div class="row" style="margin-bottom:12px">
+        <button class="btn btn-primary">Crear ranking</button>
+        <button class="btn btn-secondary">Exportar CSV</button>
+        <button class="btn btn-ghost">Quitar filtros</button>
+        <button class="btn btn-primary" disabled>Deshabilitado</button>
+        <button class="btn btn-danger">Eliminar cuenta</button>
+      </div>
+      <div style="margin-bottom:12px">
+        <input class="input err" value="Mi ranking de la liga del trabajo con un nombre muy largo">
+        <div class="help-err">El nombre puede tener como máximo 50 caracteres.</div>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <span class="pos c">C</span><span class="pos if">1B</span><span class="pos if">SS</span><span class="pos of">OF</span><span class="pos dh">DH</span><span class="pos sp">SP</span><span class="pos rp">RP</span>
+        <span style="color:var(--ink-muted);font-size:.75rem">colores por grupo, siempre con el texto</span>
+      </div>
+      <div style="display:grid;gap:8px">
+        <div class="alert ok">Ranking guardado.</div>
+        <div class="alert info">Este ranking se modificó desde otro dispositivo. Lo recargamos.</div>
+        <div class="alert warn">Reconectando con el draft…</div>
+        <div class="alert bad">Ya tienes 3 rankings. Elimina uno para crear otro.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. EDITOR DE RANKING ============ -->
+<section class="block" id="ranking">
+  <div class="eyebrow">Pantalla · RNK-01 a RNK-08</div>
+  <h1>Editor de ranking</h1>
+  <p class="lede">Filas compactas de 32 px, marcas de ronda en el margen izquierdo (liga de 12 equipos), separadores de tier con línea de costura y número editable para mover con teclado.</p>
+
+  <div class="card">
+    <div class="card-h">
+      <h2 style="font-size:1.25rem">Mi liga del trabajo</h2>
+      <span class="team">ESPN · 12 equipos · guardado hace 2 s</span>
+      <div style="margin-left:auto" class="row">
+        <button class="btn btn-secondary btn-sm">Vista por posición</button>
+        <button class="btn btn-secondary btn-sm">Exportar CSV</button>
+        <button class="btn btn-primary btn-sm">+ Tier</button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <input class="input" placeholder="Buscar jugador…" style="height:32px">
+      <div class="chips" role="group" aria-label="Posición">
+        <button class="chip" aria-pressed="false">C</button><button class="chip" aria-pressed="false">1B</button><button class="chip" aria-pressed="false">2B</button><button class="chip" aria-pressed="true">SS</button><button class="chip" aria-pressed="false">3B</button><button class="chip" aria-pressed="true">OF</button><button class="chip" aria-pressed="false">SP</button><button class="chip" aria-pressed="false">RP</button>
+      </div>
+      <button class="btn btn-ghost btn-sm">Quitar filtros</button>
+      <span class="switch" style="margin-left:auto"><i aria-hidden="true"></i>Indicadores de ronda</span>
+    </div>
+    <ul class="rank-list" id="rank"></ul>
+  </div>
+</section>
+
+<!-- ============ 3. DRAFT ROOM ============ -->
+<section class="block" id="draft">
+  <div class="eyebrow">Pantalla · MCK-04 a MCK-06</div>
+  <h1>Draft Room</h1>
+  <p class="lede">El temporizador usa el rojo costura como señal de urgencia. Los jugadores que ya no caben en tu roster se atenúan y su botón se desactiva (en este ejemplo ya tienes C y la banca llena, así que los catchers no caben).</p>
+
+  <div class="clock">
+    <div><div class="label">En el reloj</div><div class="who">Tu turno</div></div>
+    <div class="meta">Ronda 3 · Pick 27 de 276 · Siguiente: CPU 4</div>
+    <div class="time" aria-live="polite">0:42</div>
+  </div>
+
+  <div class="draft-grid">
+    <div class="card">
+      <div class="toolbar">
+        <input class="input" placeholder="Buscar jugador…" style="height:32px;min-width:180px">
+        <div class="chips"><button class="chip" aria-pressed="true">Todos</button><button class="chip" aria-pressed="false">C</button><button class="chip" aria-pressed="false">IF</button><button class="chip" aria-pressed="false">OF</button><button class="chip" aria-pressed="false">SP</button><button class="chip" aria-pressed="false">RP</button></div>
+        <span class="team" style="margin-left:auto">Ordenado por: Mi liga del trabajo</span>
+      </div>
+      <div id="avail"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Mi equipo</h3><span class="team" style="margin-left:auto">Pick 3</span></div>
+      <div class="roster" id="roster"></div>
+    </div>
+  </div>
+
+  <h3 style="margin:24px 0 10px">Tablero</h3>
+  <div class="card board"><table id="board"></table></div>
+</section>
+
+</main>
+
+<script>
+const R = [
+  ["Aaron Judge","NYY",["OF"]],["Shohei Ohtani","LAD",["DH","SP"]],["Bobby Witt Jr.","KC",["SS"]],
+  ["Juan Soto","NYM",["OF"]],["José Ramírez","CLE",["3B"]],["Elly De La Cruz","CIN",["SS"]],
+  ["Paul Skenes","PIT",["SP"]],["Tarik Skubal","DET",["SP"]],["Gunnar Henderson","BAL",["SS"]],
+  ["Kyle Tucker","CHC",["OF"]],["Julio Rodríguez","SEA",["OF"]],["Fernando Tatis Jr.","SD",["OF"]],
+  ["Corbin Carroll","ARI",["OF"]],["Francisco Lindor","NYM",["SS"]],["Vladimir Guerrero Jr.","TOR",["1B"]],
+  ["Zack Wheeler","PHI",["SP"]],["Mookie Betts","LAD",["SS","2B","OF"]],["Jackson Chourio","MIL",["OF"]],
+  ["Garrett Crochet","BOS",["SP"]],["Emmanuel Clase","CLE",["RP"]],["Ketel Marte","ARI",["2B"]],
+  ["Yordan Alvarez","HOU",["DH","OF"]],["Cal Raleigh","SEA",["C"]],["Pete Alonso","NYM",["1B"]],
+  ["Logan Gilbert","SEA",["SP"]],["Austin Riley","ATL",["3B"]],["Will Smith","LAD",["C"]],
+];
+const cls = p => ({C:"c","1B":"if","2B":"if","3B":"if",SS:"if",OF:"of",LF:"of",CF:"of",RF:"of",DH:"dh",SP:"sp",RP:"rp"})[p];
+const badges = ps => ps.map(p => `<span class="pos ${cls(p)}">${p}</span>`).join("");
+const tiersAt = {4:"Tier 2", 10:"Tier 3", 19:"Tier 4"};
+const N = 12;
+
+let h = "";
+R.forEach(([n,t,ps], i) => {
+  const rank = i + 1;
+  if (tiersAt[i]) h += `<li class="tier" role="separator"><span>${tiersAt[i]}</span></li>`;
+  const round = Math.ceil(rank / N);
+  const start = (rank - 1) % N === 0;
+  h += `<li class="rank-row${rank===3?" selected":""}">
+    <span class="round ${round%2?"odd":""} ${start?"start":""}">${start?"R"+round:""}</span>
+    <span class="grip" aria-hidden="true">⋮⋮</span>
+    <span class="num">${rank}</span>
+    <span class="name">${n}</span>
+    <span class="team">${t}</span>
+    <span>${badges(ps)}</span>
+    <input class="rank-input" value="${rank}" aria-label="Posición de ${n}">
+  </li>`;
+});
+document.getElementById("rank").innerHTML = h;
+
+// Disponibles: los primeros 26 ya fueron elegidos en este ejemplo; mostramos otros
+const avail = [
+  ["Ozzie Albies","ATL",["2B"],"Tier 5"],["William Contreras","MIL",["C"],null],["Jazz Chisholm Jr.","NYY",["2B","3B"],null],
+  ["Adley Rutschman","BAL",["C"],null],["Michael Harris II","ATL",["OF"],null],["Josh Hader","HOU",["RP"],"Tier 6"],
+  ["Matt Olson","ATL",["1B"],null],["Salvador Pérez","KC",["C","1B"],null],["Cole Ragans","KC",["SP"],null],
+  ["Oneil Cruz","PIT",["SS","OF"],null],
+];
+let a = "";
+avail.forEach(([n,t,ps,tier], i) => {
+  if (tier) a += `<div class="avail-tier">${tier}</div>`;
+  const nofit = ps.length === 1 && ps[0] === "C";
+  a += `<div class="avail-row${nofit?" nofit":""}">
+    <span class="num">${28+i}</span><span class="name">${n}</span><span class="team">${t}</span>
+    <span>${badges(ps)}</span>
+    <button class="btn btn-primary btn-sm" ${nofit?'disabled title="No cabe en tu roster"':""}>Draftear</button>
+  </div>`;
+});
+document.getElementById("avail").innerHTML = a;
+
+const slots = [["C","Will Smith"],["1B",""],["2B",""],["3B",""],["SS","Bobby Witt Jr."],["OF",""],["OF",""],["OF",""],["UTIL",""],["SP",""],["SP",""],["RP",""],["BN","Logan Gilbert"]];
+document.getElementById("roster").innerHTML = slots.map(([s,p]) =>
+  `<div class="slot"><b>${s}</b>${p?`<span class="name">${p}</span>`:`<span class="empty">vacío</span>`}</div>`).join("");
+
+// Tablero: 6 equipos visibles x 3 rondas (snake)
+const teams = ["CPU 1","CPU 2","Tú","CPU 4","CPU 5","CPU 6"];
+const picks = R.slice(0, 26);
+let b = `<tr><th></th>${teams.map((t,i)=>`<th class="${i===2?"me":""}">${t}</th>`).join("")}</tr>`;
+let k = 0;
+for (let r = 1; r <= 3; r++) {
+  const cells = [];
+  for (let j = 0; j < 6; j++) {
+    const col = r % 2 ? j : 5 - j;
+    const pickNo = (r - 1) * N + j + 1;
+    const p = picks[k++];
+    cells[col] = (r === 3 && j === 2)
+      ? `<td class="now"><span class="pk">${pickNo}</span><span class="pl" style="color:var(--stitch)">En el reloj</span></td>`
+      : p ? `<td class="${cls(p[2][0])}"><span class="pk">${pickNo} · ${p[2].join(",")}</span><span class="pl">${p[0]}</span></td>` : `<td></td>`;
+  }
+  b += `<tr><td class="r">R${r}</td>${cells.join("")}</tr>`;
+}
+document.getElementById("board").innerHTML = b;
+</script>
+</body>
+</html>
