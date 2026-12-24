@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); modelo de datos completo: orden del ranking y tiers, elegibilidad por plataforma y estado del draft en curso (2026-12-24); contrato de la API (2026-12-24, sección 6 y `docs/api.md`). Pendientes: ver sección 7.
+> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); modelo de datos completo: orden del ranking y tiers, elegibilidad por plataforma y estado del draft en curso (2026-12-24); contrato de la API (2026-12-24, sección 6 y `docs/api.md`); estructura del código (2026-12-24, sección 7). Pendientes: ver sección 8.
 
 ## 1. Stack tecnológico
 
@@ -30,6 +30,10 @@
 | Arrastrar y soltar | dnd-kit | Soporte de teclado y lector de pantalla (RNK-02, RNF-04) | — |
 | Listas largas | TanStack Virtual | Desplazamiento fluido en listas de más de 1.000 jugadores | — |
 | Iconos | Lucide | Única librería de iconos; es la que usa shadcn/ui | — |
+| Rutas del frontend | React Router | La más usada y documentada | — |
+| Datos del servidor en el frontend | TanStack Query | Caché, recarga y guardado con reintentos; resuelve el guardado automático y el conflicto de versión (RNK-04) | — |
+| Estado del draft en vivo | Zustand | Tienda pequeña que alimentan los eventos de Socket.IO; cada componente se actualiza solo con lo que usa | — |
+| Formularios | React Hook Form | Es lo que usa shadcn/ui; valida con los esquemas Zod del contrato | — |
 | Traducciones | react-i18next | Detecta el idioma del navegador, recuerda la elección y cambia sin recargar (GEN-02) | react-intl (más verboso) |
 
 **Textos del backend:** el servidor no traduce nada. Devuelve códigos de error (por ejemplo, `RANKING_LIMIT_REACHED`) y el frontend los muestra en el idioma del usuario (RNF-06).
@@ -372,8 +376,93 @@ Está en `docs/api.md` (aprobado el 2026-12-24): convenciones, códigos de error
 - El draft solo contra CPUs usa el mismo flujo que una sala (lobby y `draft:start`).
 - Tras una reconexión, el cliente pide el estado completo del draft en vez de recibir los eventos perdidos.
 
-## 7. Pendiente de definir
+## 7. Estructura del código
+
+Decidida el 2026-12-24.
+
+### 7.1 Repositorio
+
+Un monorepo con **npm workspaces** (un solo `npm install` para todo). Se descartó pnpm: es más rápido, pero es una herramienta más que instalar y aprender.
+
+```
+/
+  package.json            (workspaces)
+  apps/
+    web/                  React + Vite (frontend)
+    server/               Fastify + Socket.IO (backend y scripts de datos)
+  packages/
+    shared/               código que usan los dos
+  config/
+    eligibility-rules.json
+  e2e/                    pruebas Playwright
+  docs/
+  .github/workflows/
+  Dockerfile, fly.toml
+```
+
+**`packages/shared`:** esquemas Zod del contrato (`docs/api.md`), constantes (posiciones, huecos del roster, categorías, configuraciones predefinidas) y la lógica pura que necesitan los dos lados: orden snake, comprobación de si un jugador cabe en el roster y orden de la lista de disponibles. Al escribirse una sola vez, navegador y servidor no pueden dar resultados distintos.
+
+### 7.2 Backend (`apps/server/src`)
+
+```
+app.ts            arma la instancia de Fastify (las pruebas la usan con inject, sin abrir un puerto)
+server.ts         la pone a escuchar
+config/           variables de entorno, validadas con Zod al arrancar
+db/               esquema de Drizzle, migraciones y conexión
+plugins/          autenticación, límites de peticiones, manejo de errores, archivos estáticos
+modules/
+  players/        routes.ts → service.ts → repository.ts
+  me/
+  rankings/
+  drafts/
+draft-engine/     salas en memoria, cola de acciones, temporizadores y eventos de Socket.IO
+  cpu.ts          lógica de las CPUs (MCK-03), solo en el servidor
+scripts/          importar jugadores (DAT-01), calcular elegibilidad (DAT-03), cargar ranking base (DAT-02)
+```
+
+- **Capas por módulo:** `routes` recibe la petición y la valida con Zod; `service` tiene la lógica y los permisos; `repository` es el único que habla con la BD. La lógica se prueba sin HTTP y las consultas quedan en un solo lugar.
+- **Errores:** los servicios lanzan un `AppError` con su código (por ejemplo, `RANKING_LIMIT_REACHED`). Un único manejador lo convierte en `{ error: { code } }`; los errores de Zod pasan a `VALIDATION_FAILED` y cualquier otro a `INTERNAL_ERROR`, con el detalle solo en el log. En Socket.IO, cada evento hace lo mismo y responde por su confirmación.
+- **Logs:** el logger de Fastify (pino). Se registra el id del usuario, nunca su email (RNF-03).
+
+### 7.3 Frontend (`apps/web/src`)
+
+```
+app/              rutas y proveedores (sesión, idioma, consultas)
+features/
+  auth/  rankings/  draft/  players/  account/  legal/
+                  cada una con sus componentes, hooks y llamadas a la API
+components/ui/    componentes de shadcn/ui
+lib/              cliente de la API (añade el token), cliente de Socket.IO, Supabase (solo login)
+i18n/             es.json, en.json
+```
+
+| Ruta | Pantalla |
+|---|---|
+| `/` | Inicio |
+| `/rankings` | Mis rankings |
+| `/rankings/base` | Ranking base, visible sin sesión |
+| `/rankings/:id` | Editor de ranking |
+| `/drafts/new` | Configurar un draft |
+| `/drafts/:id` | Sala: lobby, draft en curso y resultado |
+| `/join/:token` | Enlace de invitación |
+| `/account` | Cuenta, preferencias y eliminar cuenta |
+| `/legal/...` | Créditos, privacidad y términos |
+| `/auth/callback` | Regreso del inicio de sesión con el proveedor |
+
+**Manejo de estado:**
+- **Datos del servidor** (jugadores, rankings, perfil): TanStack Query. Se encarga de la caché, la recarga y el guardado automático con su conflicto de versión.
+- **Draft en vivo:** una tienda de Zustand que alimentan los eventos de Socket.IO. Cada componente se vuelve a dibujar solo con lo que usa, importante con listas de 1.000 jugadores.
+- **Formularios:** React Hook Form con los esquemas Zod del contrato.
+
+### 7.4 Seguridad: la API automática de Supabase
+
+Supabase publica una API sobre todas las tablas del esquema `public`, accesible con la clave pública del proyecto (que va dentro del frontend). Para que nadie lea ni escriba saltándose nuestro servidor:
+
+- Todas nuestras tablas tienen **Row Level Security activado y sin ninguna política**, así esa API no puede leer ni escribir nada.
+- El servidor se conecta directo a PostgreSQL con su propio usuario, al que no le afecta.
+- El frontend usa Supabase solo para iniciar sesión.
+- Se aplica en una migración y hay una prueba de integración que lo verifica.
+
+## 8. Pendiente de definir
 
 - Nombre del dominio.
-- Estructura del frontend: componentes, manejo de estado, rutas y comunicación con la API.
-- Estructura del backend: capas y manejo de errores internos.
