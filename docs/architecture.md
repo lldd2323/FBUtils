@@ -1,6 +1,6 @@
 # Arquitectura
 
-> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); orden del ranking y tiers (2026-12-24). En curso: decisiones pendientes del modelo de datos (sección 5.7). Pendientes: ver sección 6.
+> **Estado:** en construcción (Fase 2, iteración 1). Decididos: stack, librerías, hosting, autenticación y despliegue (2026-12-21); diagrama de entidades y relaciones (2026-12-23); orden del ranking y tiers, y elegibilidad por plataforma (2026-12-24). En curso: decisiones pendientes del modelo de datos (sección 5.8). Pendientes: ver sección 6.
 
 ## 1. Stack tecnológico
 
@@ -115,7 +115,7 @@ Fly.io (región `iad`) y Supabase (región `us-east-1`) están en la costa este 
 
 ## 5. Modelo de datos
 
-> **Estado:** diagrama de entidades y relaciones aprobado (2026-12-23). Es un modelo **lógico**: la forma física de algunas entidades (marcadas con ⚙) se decide en la sección 5.7.
+> **Estado:** diagrama de entidades y relaciones aprobado (2026-12-23). La forma física de los rankings y de la elegibilidad se fija en las secciones 5.6 y 5.7; lo que falta decidir está en la 5.8.
 
 ### 5.1 Diagrama de entidades y relaciones
 
@@ -169,13 +169,14 @@ erDiagram
   PLAYER_POSITION_GAMES {
     int player_id PK, FK
     int season PK
-    text position PK
+    text position PK "C, 1B, 2B, 3B, SS, LF, CF, RF, DH, P"
     int games
+    int games_started
   }
   PLAYER_ELIGIBILITY {
     int player_id PK, FK
     text platform PK "ESPN | Yahoo | CBS | Fantrax"
-    text position PK "⚙"
+    text[] positions "sección 5.7"
   }
   BASE_RANKING_ENTRY {
     int rank PK
@@ -197,7 +198,7 @@ erDiagram
     uuid host_user_id FK "null si el anfitrión borró su cuenta"
     text invite_token UK "enlace de invitación"
     text status "lobby | in_progress | completed | abandoned"
-    jsonb config "equipos, roster, puntuación, categorías, tiempo por pick"
+    jsonb config "plataforma, equipos, roster, puntuación, categorías, tiempo por pick"
     int rounds "calculado del roster"
     timestamptz created_at
     timestamptz started_at
@@ -229,8 +230,8 @@ erDiagram
 | `MLB_TEAM` | Equipos de MLB, para mostrar y filtrar por equipo. | DAT-01, RNK-03, MCK-04 |
 | `PLAYER` | Jugadores importados. La clave es el ID de MLB, así la importación es idempotente con un *upsert*. `primary_position` es la posición principal que asigna MLB (se usa para mostrar y para novatos sin juegos). Los jugadores nunca se borran, porque los referencian rankings y drafts. Qué jugadores se pueden draftear lo decide el ranking base (sección 5.5), así que no hace falta un indicador de "activo". | DAT-01 |
 | `PLAYER_SEASON_STATS` | Estadísticas de la temporada anterior, en `jsonb` porque solo se muestran (no se consultan por columna). Se guardan en la BD en vez de consultar la API de MLB en cada visita: la ficha no depende de que la API esté disponible ni de su velocidad, y no se le hacen miles de peticiones. | DAT-01, DAT-04 |
-| `PLAYER_POSITION_GAMES` | Juegos por posición y temporada, copiados de la API de MLB. Permiten recalcular la elegibilidad cuando cambian las reglas aunque la API no esté disponible, y consultar los datos de origen desde la BD. | DAT-01, DAT-03 |
-| `PLAYER_ELIGIBILITY` | Posiciones elegibles de cada jugador en cada plataforma, calculadas a partir de `PLAYER_POSITION_GAMES` con las reglas del archivo JSON. | DAT-03, RNK-01, RNK-06 |
+| `PLAYER_POSITION_GAMES` | Juegos y aperturas por posición y temporada, copiados de la API de MLB. Permiten recalcular la elegibilidad cuando cambian las reglas aunque la API no esté disponible, y consultar los datos de origen desde la BD. | DAT-01, DAT-03 |
+| `PLAYER_ELIGIBILITY` | Posiciones elegibles de cada jugador en cada plataforma, calculadas a partir de `PLAYER_POSITION_GAMES` con las reglas del archivo JSON (sección 5.7). | DAT-03, RNK-01, RNK-06, MCK-03, MCK-05 |
 | `BASE_RANKING_ENTRY` | El ranking base: una fila por jugador con su orden. Es una sola lista (~1.000 filas), así que no necesita formato compacto. | DAT-02 |
 | `RANKING` | Ranking de un usuario: nombre, plataforma, número de equipos, orden de los jugadores (copia del base al crearlo) y separadores de tier, estos dos últimos como arreglos (sección 5.6). | RNK-01, RNK-02, RNK-04, RNK-05 |
 | `DRAFT` | Un mock draft (solo contra CPUs o sala multijugador) y su configuración. | MCK-01, MCK-02, MCK-07 |
@@ -261,7 +262,7 @@ La base de datos de Supabase es un PostgreSQL con varios esquemas. El esquema `a
 Estos catálogos son fijos y cambian solo con una versión nueva de la app, así que se definen como constantes TypeScript compartidas entre front y back (con sus esquemas Zod), no en la BD:
 
 - Categorías soportadas (`docs/requirements.md`, sección 6).
-- Posiciones (C, 1B, 2B, 3B, SS, OF, UTIL, SP, RP, P, etc.) y plataformas (ESPN, Yahoo, CBS, Fantrax).
+- Posiciones, huecos del roster (C, 1B, 2B, 3B, SS, LF, CF, RF, OF, MI, CI, UTIL, SP, RP, P, banca) con las posiciones que acepta cada hueco, y plataformas (ESPN, Yahoo, CBS, Fantrax).
 - Configuraciones predefinidas de liga (MCK-01).
 - Reglas de elegibilidad por plataforma (DAT-03): un solo archivo JSON con las reglas de las cuatro plataformas, que lee el script de importación y valida con Zod. Se cambian con un pull request sobre ese archivo, sin tocar el código de la aplicación.
 
@@ -306,15 +307,31 @@ Estos catálogos son fijos y cambian solo con una versión nueva de la app, así
 - **Ranking base:** sigue con una fila por jugador (`BASE_RANKING_ENTRY`): es una sola lista y así es más fácil validarla al cargar el CSV.
 - **Limitación aceptada:** no se puede consultar con SQL en qué posición tiene un jugador cada usuario. Ningún requerimiento del MVP lo necesita.
 
-### 5.7 Decisiones pendientes del modelo
+### 5.7 Elegibilidad por plataforma (decidido el 2026-12-24)
 
-Las entidades marcadas con ⚙ y el estado del draft en curso se deciden en los siguientes pasos:
+**Datos de origen (`PLAYER_POSITION_GAMES`):** juegos (`games`) y aperturas (`games_started`) por posición y temporada, con las posiciones tal como las da MLB: C, 1B, 2B, 3B, SS, LF, CF, RF, DH y P. Las aperturas hacen falta porque Yahoo cuenta aperturas en la posición y porque todas las plataformas separan abridores de relevistas: SP según `games_started` y RP según `games − games_started`. El total de juegos de la temporada (para reglas en porcentaje, como el 25 % de ESPN) sale de `PLAYER_SEASON_STATS`.
 
-1. **Elegibilidad por plataforma:** cómo se guardan las posiciones (filas, arreglo o máscara de bits) y qué posiciones distingue cada plataforma.
-2. **Estado del draft en curso:** qué vive en memoria del servidor (temporizador, conexiones) y qué se escribe en la BD en cada pick, para soportar reconexión (MCK-08) y reinicios del servidor.
+**Resultado (`PLAYER_ELIGIBILITY`):** una fila por jugador y plataforma, con las posiciones elegibles en un arreglo (`positions text[]`, por ejemplo `{2B,SS,OF}`). Es lo que necesita la app: al cargar un ranking o un draft se piden las posiciones de cada jugador en una plataforma, y los filtros se aplican en el navegador. El tamaño no importa aquí: son datos compartidos (~6.000 filas), no copias por usuario.
+
+**Posiciones que se calculan:** C, 1B, 2B, 3B, SS, LF, CF, RF, OF, DH, SP y RP.
+- OF se calcula con su propia regla (ESPN, por ejemplo, suma los juegos en LF, CF y RF); LF, CF y RF se calculan por separado para las ligas que usan esos huecos.
+- Los huecos combinados del roster (MI, CI, UTIL, P, banca) no se guardan: se resuelven en código con la configuración de la liga.
+- Un jugador sin juegos suficientes en ninguna posición (por ejemplo, un novato) es elegible en su posición principal (`PLAYER.primary_position`).
+
+**Reglas:** en el archivo JSON (sección 5.4), por plataforma: umbrales de juegos o aperturas, porcentaje, temporadas consideradas y regla de OF. Las cifras se confirman con las fuentes oficiales al implementar DAT-03; las consultadas en diciembre de 2026 no siempre coinciden.
+
+**Jugadores de dos posiciones (como Ohtani):** en el MVP son un solo jugador en todas las plataformas, elegible como bateador y como lanzador (como en ESPN). Separarlos en dos entradas en las plataformas que lo hacen (como Yahoo) queda en el backlog como RNK-15. Cuando se implemente, la entrada del lanzador se podrá guardar en el mismo `player_order` con el ID en negativo, sin cambiar la forma de guardar los rankings.
+
+**Fuera del MVP:** los juegos de ligas menores para novatos (los usa ESPN) quedan en el backlog como DAT-08; la separación de jugadores de dos posiciones, como RNK-15.
+
+**Plataforma del draft:** la elegibilidad depende de la plataforma, y el draft la necesita para que las CPUs y el autopick sepan dónde cabe cada jugador (MCK-03, MCK-05). Por eso la plataforma es parte obligatoria de `DRAFT.config` (aclaración de MCK-01). En un draft multijugador rige la plataforma del draft para todos; de los rankings de los participantes solo se usa el orden.
+
+### 5.8 Decisiones pendientes del modelo
+
+1. **Estado del draft en curso:** qué vive en memoria del servidor (temporizador, conexiones) y qué se escribe en la BD en cada pick, para soportar reconexión (MCK-08) y reinicios del servidor.
 
 ## 6. Pendiente de definir
 
 - Nombre del dominio.
 - Estructura del frontend: componentes, manejo de estado, rutas y comunicación con la API.
-- Estructura del backend: capas, decisiones pendientes del modelo de datos (sección 5.7), contrato de la API y del protocolo de Socket.IO, y manejo de errores.
+- Estructura del backend: capas, decisiones pendientes del modelo de datos (sección 5.8), contrato de la API y del protocolo de Socket.IO, y manejo de errores.

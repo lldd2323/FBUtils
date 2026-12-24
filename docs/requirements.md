@@ -31,6 +31,7 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 - Para cada jugador se calcula la elegibilidad bajo las reglas de ESPN, Yahoo, CBS y Fantrax a partir de los juegos por posición.
 - Las reglas (umbrales de juegos, temporadas consideradas) son configurables sin cambiar código de la aplicación.
 - Un jugador con juegos suficientes en dos o más posiciones aparece como elegible en ellas.
+- Aclaración (2026-12-24): se calculan también LF, CF y RF por separado, además de OF, para las ligas que usan esos huecos. Un jugador sin juegos suficientes en MLB en ninguna posición es elegible en su posición principal según MLB (los juegos de ligas menores quedan para DAT-08).
 
 ### DAT-04 Ficha básica del jugador — Alta ✅
 - El usuario puede abrir la ficha de un jugador desde un ranking o un draft y ve equipo, posiciones elegibles y estadísticas de la temporada anterior.
@@ -43,6 +44,11 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 ### DAT-06 Actualización programada de datos — Media
 - La importación (DAT-01, DAT-03 y, cuando exista, DAT-05) se ejecuta automáticamente con una periodicidad configurable.
 - Un fallo de la ejecución programada queda registrado y no deja la aplicación sin datos.
+
+### DAT-08 Elegibilidad con juegos de ligas menores — Media
+- Para un jugador sin juegos suficientes en MLB en una posición, la elegibilidad suma también sus juegos en ligas menores, en las plataformas que lo hacen (por ejemplo, ESPN).
+- Si cada plataforma usa o no las ligas menores se configura en el archivo de reglas de DAT-03.
+- Requiere importar los juegos por posición de ligas menores (amplía DAT-01).
 
 ### DAT-07 Proyecciones — Baja
 - Bloqueado hasta definir una fuente con permiso de uso (ver `docs/vision.md`).
@@ -141,6 +147,13 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 ### RNK-13 Importar desde CSV — Media
 - El usuario puede subir un CSV con nombres o IDs; los jugadores reconocidos se ordenan según el archivo y se informa cuáles no se reconocieron.
 
+### RNK-15 Jugadores de dos posiciones separados según la plataforma — Media
+- En las plataformas que separan a los jugadores de dos posiciones (por ejemplo, Yahoo con Shohei Ohtani), el jugador aparece como dos entradas independientes (bateador y lanzador) en los rankings y en los drafts; en las demás, como uno solo.
+- El CSV del ranking base (DAT-02) puede traer las dos entradas de un mismo jugador, cada una con su orden.
+- Al cambiar la plataforma de un ranking (RNK-01), el jugador se separa o se une sin perder el resto del orden.
+- En un draft, cada entrada se elige por separado y solo cabe en los huecos de su rol.
+- En el MVP, estos jugadores son un solo jugador en todas las plataformas, elegible como bateador y como lanzador.
+
 ### RNK-14 Compartir ranking — Baja
 - El usuario puede generar un enlace de solo lectura a su ranking; cualquier persona con el enlace lo ve sin poder editarlo, y el dueño puede revocarlo.
 
@@ -153,6 +166,7 @@ Procesos internos que alimentan las dos herramientas. No tienen pantalla de admi
 - Las categorías por defecto son 5x5: R, HR, RBI, SB, AVG para bateadores y W, SV, K, ERA, WHIP para lanzadores. El usuario puede quitar, añadir o reemplazar categorías de la lista de categorías soportadas (sección 6).
 - El número de rondas se calcula a partir del roster.
 - Hay configuraciones predefinidas (por ejemplo, "estándar 12 equipos 5x5") que se pueden ajustar.
+- Aclaración (2026-12-24): la configuración incluye obligatoriamente la plataforma (ESPN, Yahoo, CBS o Fantrax), que define la elegibilidad de los jugadores en ese draft para todos los participantes. El roster puede incluir huecos LF, CF y RF; las configuraciones predefinidas usan solo OF.
 
 ### MCK-02 Draft snake contra CPUs — Alta ✅
 - El usuario puede iniciar un draft donde los demás equipos son CPUs; el orden se invierte en cada ronda.
@@ -298,7 +312,7 @@ Lista aprobada para el MVP; se volverá a revisar en una iteración futura (ver 
 | Prioridad | Features |
 |---|---|
 | Alta | DAT-01, DAT-02, DAT-03, DAT-04, GEN-01, GEN-02, GEN-03, GEN-04, GEN-05, RNK-01, RNK-02, RNK-03, RNK-04, RNK-05, RNK-06, RNK-07, RNK-08, MCK-01, MCK-02, MCK-03, MCK-04, MCK-05, MCK-06, MCK-07, MCK-08 |
-| Media | DAT-05, DAT-06, GEN-06, GEN-07, GEN-08, RNK-09, RNK-10, RNK-11, RNK-12, RNK-13, MCK-09, MCK-10, MCK-11, MCK-12, MCK-13 |
+| Media | DAT-05, DAT-06, DAT-08, GEN-06, GEN-07, GEN-08, RNK-09, RNK-10, RNK-11, RNK-12, RNK-13, RNK-15, MCK-09, MCK-10, MCK-11, MCK-12, MCK-13 |
 | Baja | DAT-07, RNK-14, MCK-14, MCK-15, MCK-16, MCK-17 |
 
 **MVP:** todos los features de prioridad Alta (25) y todos los RNF.
