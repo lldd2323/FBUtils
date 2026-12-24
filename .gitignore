@@ -10,3 +10,10 @@ CLAUDE.md
 # OS files
 .DS_Store
 Thumbs.db
+
+# Dependencies, build output and test reports
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
