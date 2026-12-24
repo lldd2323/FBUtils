@@ -199,7 +199,7 @@ erDiagram
     uuid host_user_id FK "null si el anfitrión borró su cuenta"
     text invite_token UK "enlace de invitación"
     text status "lobby | in_progress | completed | abandoned"
-    jsonb config "plataforma, equipos, roster, puntuación, categorías, tiempo por pick"
+    jsonb config "plataforma, equipos, CPUs, roster, puntuación, categorías, tiempo por pick, orden"
     int rounds "calculado del roster"
     timestamptz created_at
     timestamptz pick_deadline "vencimiento del pick actual; null sin límite"
@@ -211,9 +211,9 @@ erDiagram
   DRAFT_TEAM {
     uuid id PK
     uuid draft_id FK
-    int draft_slot "1..N, posición en el orden"
-    text kind "open | human | cpu"
-    uuid user_id FK "null si es CPU o está libre"
+    int draft_slot "1..N, posición en el orden; null en el lobby"
+    text kind "human | cpu"
+    uuid user_id FK "null si es CPU o si el usuario borró su cuenta"
     uuid ranking_id FK "null = ranking base"
   }
   DRAFT_PICK {
@@ -239,7 +239,7 @@ erDiagram
 | `BASE_RANKING_ENTRY` | El ranking base: una fila por jugador con su orden. Es una sola lista (~1.000 filas), así que no necesita formato compacto. | DAT-02 |
 | `RANKING` | Ranking de un usuario: nombre, plataforma, número de equipos, orden de los jugadores (copia del base al crearlo) y separadores de tier, estos dos últimos como arreglos (sección 5.6). | RNK-01, RNK-02, RNK-04, RNK-05 |
 | `DRAFT` | Un mock draft (solo contra CPUs o sala multijugador) y su configuración. | MCK-01, MCK-02, MCK-07 |
-| `DRAFT_TEAM` | Cada equipo del draft: su lugar en el orden, quién lo controla (usuario, CPU o libre) y qué ranking eligió su usuario. Ese ranking ordena su lista de disponibles y lo usa el servidor para el autopick, también cuando el usuario está desconectado. | MCK-04, MCK-05, MCK-07, MCK-08 |
+| `DRAFT_TEAM` | Cada equipo del draft: quién lo controla (usuario o CPU), su lugar en el orden (se asigna al iniciar; en el lobby solo existen los equipos de los usuarios unidos, sin lugar) y qué ranking eligió su usuario. Ese ranking ordena su lista de disponibles y lo usa el servidor para el autopick, también cuando el usuario está desconectado. | MCK-04, MCK-05, MCK-07, MCK-08 |
 | `DRAFT_PICK` | Cada pick hecho. La ronda se deriva de `pick_number` y del número de equipos. | MCK-02, MCK-06, MCK-08 |
 
 ### 5.3 Usuarios: Supabase Auth y `PROFILE`
