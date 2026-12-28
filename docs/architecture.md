@@ -56,7 +56,7 @@
 | Servidor (API, Socket.IO) | Fly.io | 1 máquina `shared-cpu-1x`, 512 MB, siempre encendida | ~3.7 USD/mes |
 | Base de datos y autenticación | Supabase | Gratuito (500 MB de BD, hasta 50.000 usuarios activos al mes) | 0 USD |
 | Respaldos | GitHub Actions + Cloudflare R2 | `pg_dump` diario cifrado, guardado en un bucket privado (gratis hasta 10 GB) | 0 USD |
-| Dominio y DNS | Cloudflare Registrar | Registro anual a precio de costo; DNS gratuito | ~10–11 USD/año (`.com`) |
+| Dominio y DNS | Cloudflare Registrar | Registro anual a precio de costo; DNS gratuito | Pago anual (`.app`) |
 
 ### Cómo se sirve el frontend
 
@@ -80,7 +80,7 @@ Servidor y base de datos en la **costa este de EE. UU.**: región `iad` en Fly.i
 
 - Se compra en Cloudflare Registrar, que también gestiona el DNS. Es la misma cuenta que se usa para R2.
 - HTTPS: certificado gratuito emitido por Fly.io para el dominio propio.
-- El nombre del dominio está pendiente de elegir.
+- Dominio: **`fbutils.app`** (comprado el 2026-12-28). Los dominios `.app` solo se abren por HTTPS en los navegadores (HSTS precargado).
 - La compra y las cuentas las gestiona el desarrollador; no se comparten con Claude.
 
 **Capacidad:** el pico esperado (50 usuarios concurrentes) cabe holgadamente en una sola máquina de 512 MB, así que no se limita la cantidad de usuarios. Si el uso crece, lo primero que se escala es la base de datos (plan de pago de Supabase).
@@ -458,11 +458,12 @@ i18n/             es.json, en.json
 
 Supabase publica una API sobre todas las tablas del esquema `public`, accesible con la clave pública del proyecto (que va dentro del frontend). Para que nadie lea ni escriba saltándose nuestro servidor:
 
-- Todas nuestras tablas tienen **Row Level Security activado y sin ninguna política**, así esa API no puede leer ni escribir nada.
+- La **Data API queda desactivada** en el proyecto de Supabase, junto con la exposición automática de tablas nuevas. No la usamos, y el inicio de sesión no depende de ella.
+- Como segunda capa, por si alguien la activa, todas nuestras tablas tienen **Row Level Security activado y sin ninguna política**, así esa API no puede leer ni escribir nada.
 - El servidor se conecta directo a PostgreSQL con su propio usuario, al que no le afecta.
 - El frontend usa Supabase solo para iniciar sesión.
 - Se aplica en una migración y hay una prueba de integración que lo verifica.
 
 ## 8. Pendiente de definir
 
-- Nombre del dominio.
+- Nada por ahora.
