@@ -1,0 +1,19 @@
+{
+  "app": {
+    "title": "FBUtils · Draft tools"
+  },
+  "language": {
+    "label": "Language",
+    "es": { "short": "ES", "name": "Español" },
+    "en": { "short": "EN", "name": "English" }
+  },
+  "home": {
+    "title": "Get ready for your fantasy baseball draft",
+    "intro": "The tools are under construction."
+  },
+  "apiStatus": {
+    "checking": "Service status: checking…",
+    "ok": "Service status: available",
+    "unavailable": "Service status: unavailable"
+  }
+}

@@ -1,0 +1,47 @@
+/* Fonts are served by our own server (design-system.md, section 4). */
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/zilla-slab/600.css";
+@import "@fontsource/zilla-slab/700.css";
+@import "tailwindcss";
+
+/* Values from docs/design-system.md. Components never write colors by hand. */
+:root {
+  --paper: #fbf8f1;
+  --surface: #fffdf8;
+  --surface-sunken: #f3ede0;
+  --border: #e2d9c6;
+  --border-strong: #c9bc9f;
+  --ink: #1b2a41;
+  --ink-muted: #5e6472;
+  --navy: #14213d;
+  --primary: #1e4fa3;
+  --stitch: #b3202a;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-navy: var(--navy);
+  --color-primary: var(--primary);
+  --color-stitch: var(--stitch);
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Zilla Slab", Georgia, serif;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
