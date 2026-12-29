@@ -9,6 +9,8 @@ kill_timeout = "10s"
 
 [env]
   LOG_LEVEL = "info"
+  # DATABASE_URL is a Fly.io secret, not set here.
+  DATABASE_CA_FILE = "/app/apps/server/certs/supabase-ca.crt"
 
 [http_service]
   internal_port = 3000

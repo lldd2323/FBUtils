@@ -27,6 +27,8 @@ ENV NODE_ENV=production \
 COPY --from=prod-deps /app ./
 COPY --from=build /app/apps/server/dist apps/server/dist
 COPY --from=build /app/apps/web/dist apps/web/dist
+# Public CA certificate of the database (DATABASE_CA_FILE in fly.toml).
+COPY apps/server/certs apps/server/certs
 USER node
 EXPOSE 3000
 # node directly (not through npm) so it receives the stop signal.
