@@ -5,13 +5,24 @@ import Fastify, { type FastifyServerOptions } from "fastify";
 interface AppOptions {
   logger?: FastifyServerOptions["logger"];
   webDist?: string;
+  // Rejects when the database does not answer. Unset when there is no database.
+  checkDatabase?: () => Promise<void>;
 }
 
-export async function buildApp({ logger = false, webDist }: AppOptions = {}) {
+export async function buildApp({ logger = false, webDist, checkDatabase }: AppOptions = {}) {
   const app = Fastify({ logger });
 
-  // TODO: query the database once it is connected (docs/api.md, section 3.1).
-  app.get("/health", async (): Promise<HealthResponse> => ({ status: "ok" }));
+  app.get("/health", async (request, reply): Promise<HealthResponse> => {
+    try {
+      if (!checkDatabase) throw new Error("DATABASE_URL is not set");
+      await checkDatabase();
+      return { status: "ok" };
+    } catch (error) {
+      request.log.error(error, "database check failed");
+      reply.code(503);
+      return { status: "unavailable" };
+    }
+  });
 
   if (webDist) {
     await app.register(fastifyStatic, { root: webDist });

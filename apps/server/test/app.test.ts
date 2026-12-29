@@ -6,12 +6,23 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
 
 describe("API", () => {
-  it("reports health", async () => {
-    const app = await buildApp();
+  it("reports health when the database answers", async () => {
+    const app = await buildApp({ checkDatabase: async () => {} });
     const response = await app.inject({ method: "GET", url: "/health" });
 
     expect(response.statusCode).toBe(200);
     expect(healthResponseSchema.parse(response.json())).toEqual({ status: "ok" });
+  });
+
+  it.each([
+    ["the database fails", () => Promise.reject(new Error("password=secret"))],
+    ["there is no database", undefined],
+  ])("reports unavailable when %s", async (_case, checkDatabase) => {
+    const app = await buildApp({ checkDatabase });
+    const response = await app.inject({ method: "GET", url: "/health" });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({ status: "unavailable" });
   });
 
   it("answers unknown routes with an error code", async () => {

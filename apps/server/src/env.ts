@@ -6,6 +6,10 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   // Folder with the compiled frontend. Unset in development: Vite serves it.
   WEB_DIST: z.string().min(1).optional(),
+  // PostgreSQL connection string. A secret: never commit it.
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
+  // CA certificate used to verify the database server.
+  DATABASE_CA_FILE: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
