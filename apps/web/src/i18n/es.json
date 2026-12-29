@@ -1,0 +1,19 @@
+{
+  "app": {
+    "title": "FBUtils · Herramientas de draft"
+  },
+  "language": {
+    "label": "Idioma",
+    "es": { "short": "ES", "name": "Español" },
+    "en": { "short": "EN", "name": "English" }
+  },
+  "home": {
+    "title": "Prepara tu draft de fantasy baseball",
+    "intro": "Las herramientas están en construcción."
+  },
+  "apiStatus": {
+    "checking": "Estado del servicio: comprobando…",
+    "ok": "Estado del servicio: disponible",
+    "unavailable": "Estado del servicio: no disponible"
+  }
+}
